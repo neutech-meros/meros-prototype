@@ -1,0 +1,3621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meros – Interactive Prototype</title>
+<style>
+/* ============================
+   RESET & GLOBAL
+============================ */
+* { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
+body {
+  background: #DCDCE6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 40px 20px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', sans-serif;
+}
+
+/* ============================
+   DESIGN TOKENS
+============================ */
+:root {
+  --purple:          #7C3AED;
+  --purple-bg:       #EDE9FE;
+  --purple-mid:      #C4B5FD;
+  --purple-disabled: #C4B5FD;
+  --text:            #111827;
+  --text2:           #374151;
+  --text3:           #6B7280;
+  --text4:           #9CA3AF;
+  --border:          #E5E7EB;
+  --bg2:             #F9FAFB;
+  --bg3:             #F3F4F6;
+  --dark:            #1F2937;
+  --navy:            #2D3A4A;
+  --red:             #EF4444;
+}
+
+/* ============================
+   PHONE FRAME
+============================ */
+#phone {
+  width: 390px;
+  height: 844px;
+  background: white;
+  border-radius: 50px;
+  overflow: hidden;
+  position: relative;
+  box-shadow:
+    0 0 0 11px #1C1C1E,
+    0 0 0 13px #3A3A3C,
+    0 40px 100px rgba(0,0,0,0.4);
+}
+
+/* ============================
+   SCREENS
+============================ */
+.screen {
+  position: absolute;
+  inset: 0;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.32s cubic-bezier(.4,0,.2,1), opacity 0.32s;
+}
+.screen.hidden { display: none !important; }
+.scroll-body { flex:1; overflow-y:auto; }
+.scroll-body::-webkit-scrollbar { display:none; }
+
+/* ============================
+   MICROINTERACTIONS
+============================ */
+/* Screen slide-in transitions */
+@keyframes screen-in      { from { opacity:0; transform:translateX(26px)  } to { opacity:1; transform:translateX(0) } }
+@keyframes screen-in-back { from { opacity:0; transform:translateX(-26px) } to { opacity:1; transform:translateX(0) } }
+.screen.entering      { animation: screen-in      .22s cubic-bezier(.2,.8,.4,1) both; }
+.screen.entering-back { animation: screen-in-back .22s cubic-bezier(.2,.8,.4,1) both; }
+
+/* Buttons */
+.btn          { transition: transform .1s, opacity .1s, box-shadow .1s; }
+.btn:active   { transform: scale(0.97) !important; opacity: .88; }
+.btn-dark     { transition: transform .1s, opacity .1s; }
+.btn-dark:active { transform: scale(0.97); opacity: .9; }
+.btn-text     { transition: opacity .1s; }
+.btn-text:active { opacity: .55; }
+
+/* Disabled state */
+.btn.off, .btn-dark.off, button.off {
+  opacity: .42 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+}
+.btn-primary.off { background: var(--purple-disabled) !important; box-shadow: none !important; }
+
+/* Nav back press */
+.nav-back { transition: opacity .1s, transform .1s; }
+.nav-back:active { opacity: .55; transform: translateX(-3px); }
+
+/* Tab bar item press */
+.tab-item { transition: transform .1s, opacity .12s; }
+.tab-item[onclick]:active { transform: scale(0.88); opacity: .65; }
+
+/* Tab bar active item bounce on first show */
+@keyframes tab-bounce { 0%,100%{ transform:translateY(0) } 40%{ transform:translateY(-4px) } 70%{ transform:translateY(-1px) } }
+.tab-item.active { animation: tab-bounce .35s ease; }
+
+/* Cards */
+.explore-card { transition: box-shadow .15s, transform .12s; }
+.explore-card:active { transform: scale(0.97); box-shadow: none !important; }
+.ml-card { transition: box-shadow .15s, transform .12s; }
+.ml-card:active { transform: scale(0.98); box-shadow: none !important; }
+
+/* Inputs */
+.input { transition: border-color .15s, box-shadow .15s; }
+.input:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(124,58,237,.1);
+}
+
+/* Settings rows */
+.settings-row { transition: background .1s; }
+.settings-row:active { background: var(--bg3) !important; }
+
+/* Flow buttons */
+.flow-btn { transition: background .15s, color .15s, transform .1s; }
+.flow-btn:active { transform: scale(0.97); }
+
+/* ============================
+   STATUS BAR
+============================ */
+.sb {
+  height: 44px; flex-shrink: 0;
+  display: flex; align-items: center;
+  justify-content: space-between;
+  padding: 0 26px 0 28px;
+  font-size: 15px; font-weight: 600; color: var(--text);
+}
+.sb-right { display:flex; gap:5px; align-items:center; }
+
+/* ============================
+   NAV HEADER
+============================ */
+.nav {
+  height: 44px; flex-shrink: 0;
+  display: flex; align-items: center;
+  padding: 0 20px; position: relative;
+}
+.nav-back {
+  display: flex; align-items: center; gap: 3px;
+  background: none; border: none; cursor: pointer;
+  font-size: 16px; color: var(--text); padding: 0;
+}
+.nav-title {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  font-size: 17px; font-weight: 600; color: var(--text);
+  pointer-events: none;
+}
+
+/* ============================
+   TYPOGRAPHY
+============================ */
+.h1 { font-size: 28px; font-weight: 800; color: var(--text); line-height: 1.2; }
+.h2 { font-size: 22px; font-weight: 700; color: var(--text); }
+.body { font-size: 14px; color: var(--text3); line-height: 1.55; }
+.label { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 6px; display: block; }
+.caption { font-size: 12px; color: var(--text4); text-align: center; }
+
+/* ============================
+   BUTTONS
+============================ */
+.btn {
+  width: 100%; height: 52px; border: none; border-radius: 14px;
+  font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary { background: var(--purple); color: white; }
+.btn-primary:active { opacity: .85; }
+.btn-primary.off { background: var(--purple-disabled); pointer-events: none; }
+.btn-dark { background: var(--text); color: white; }
+.btn-outline {
+  background: white; color: var(--text);
+  border: 1.5px solid var(--border);
+}
+.btn-text {
+  width: 100%; background: none; border: none;
+  font-size: 14px; color: var(--text); text-decoration: underline;
+  cursor: pointer; padding: 8px; font-family: inherit;
+  text-align: center;
+}
+
+/* ============================
+   INPUT
+============================ */
+.input {
+  width: 100%; height: 52px;
+  border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 0 16px; font-size: 15px;
+  color: var(--text); background: white;
+  outline: none; font-family: inherit;
+}
+.input:focus { border-color: var(--purple); }
+.input::placeholder { color: var(--text4); }
+.input-wrap { margin-bottom: 14px; }
+.input-row { display:flex; gap:8px; }
+.country-select {
+  height: 52px; border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 0 12px; font-size: 14px; color: var(--text);
+  background: white; display: flex; align-items: center;
+  gap: 4px; white-space: nowrap; flex-shrink: 0; cursor: pointer;
+}
+
+/* ============================
+   TAB SWITCHER (phone/email)
+============================ */
+.tab-switch {
+  display: flex; background: var(--bg3); border-radius: 12px;
+  padding: 3px; margin-bottom: 24px;
+}
+.tab-switch-btn {
+  flex:1; height: 40px; border: none; background: transparent;
+  border-radius: 10px; font-size: 15px; font-weight: 500;
+  color: var(--text3); cursor: pointer; font-family: inherit;
+}
+.tab-switch-btn.active {
+  background: white; color: var(--text); font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+/* ============================
+   CHECKBOX
+============================ */
+.checkbox-row { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; }
+.checkbox {
+  width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0;
+  border: 1.5px solid var(--border); cursor: pointer; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+}
+.checkbox.checked { background: var(--purple); border-color: var(--purple); }
+.checkbox-text { font-size: 13px; color: var(--text3); line-height: 1.5; }
+.link { color: var(--purple); font-weight: 600; }
+
+/* ============================
+   OTP BOXES
+============================ */
+.otp-row { display: flex; gap: 9px; justify-content: center; margin: 28px 0 24px; }
+.otp-box {
+  width: 46px; height: 58px; border: 1.5px solid var(--purple);
+  border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 700; color: var(--text);
+}
+.otp-box.empty { border-color: var(--border); }
+
+/* ============================
+   PROGRESS BAR (onboarding steps)
+============================ */
+.progress-bar { display: flex; gap: 4px; padding: 0 20px; margin-bottom: 24px; }
+.prog-seg { flex:1; height: 4px; border-radius: 2px; background: var(--border); }
+.prog-seg.done { background: var(--purple); }
+
+/* ============================
+   DOTS (onboarding)
+============================ */
+.dots { display: flex; gap: 7px; justify-content: center; margin: 18px 0 20px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.dot.active { width: 20px; border-radius: 4px; background: var(--text); }
+
+/* ============================
+   ONBOARDING IMAGE PLACEHOLDER
+============================ */
+.ob-img {
+  width: calc(100% - 48px); margin: 0 24px;
+  height: 230px; background: var(--bg3);
+  border-radius: 18px; display: flex;
+  align-items: center; justify-content: center;
+  font-size: 52px; flex-shrink: 0;
+}
+
+/* ============================
+   PRICING CARDS
+============================ */
+.price-card {
+  border: 1.5px solid var(--border); border-radius: 16px;
+  padding: 18px 18px 16px; margin-bottom: 12px;
+  position: relative; cursor: pointer;
+}
+.price-card.selected { border: 2px solid var(--purple); background: #FAFAFF; }
+.price-card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.price-name { font-size: 16px; font-weight: 700; color: var(--text); }
+.price-amount { font-size: 22px; font-weight: 800; color: var(--text); margin-top: 2px; }
+.price-amount span { font-size: 13px; font-weight: 400; color: var(--text3); }
+.badge-best {
+  position: absolute; top: -1px; right: 18px;
+  transform: translateY(-50%); background: var(--purple);
+  color: white; font-size: 10px; font-weight: 700;
+  padding: 3px 9px; border-radius: 20px; letter-spacing: .5px;
+}
+.radio {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--border); flex-shrink: 0;
+  position: relative;
+}
+.radio.on { border-color: var(--purple); }
+.radio.on::after {
+  content:''; position:absolute; inset:3px;
+  border-radius:50%; background:var(--purple);
+}
+.feature-list { margin-top: 12px; display:flex; flex-direction:column; gap:7px; }
+.feat { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--text3); }
+.feat-icon { margin-top: 1px; flex-shrink: 0; font-size: 13px; }
+.feat-icon.check { color: var(--text); }
+.feat-icon.cross { color: var(--text4); }
+
+/* ============================
+   INTEREST TAGS
+============================ */
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag {
+  display: flex; align-items: center; gap: 6px;
+  padding: 9px 14px; border: 1.5px solid var(--border);
+  border-radius: 50px; font-size: 14px; font-weight: 500;
+  color: var(--text); cursor: pointer; background: white;
+}
+.tag:active, .tag.on { border-color: var(--purple); background: var(--purple-bg); }
+.tag-plus { color: var(--text4); font-size: 14px; }
+
+/* ============================
+   FAKE KEYBOARD
+============================ */
+.keyboard {
+  flex-shrink: 0; background: #D1D3D9;
+  padding: 8px 3px 4px;
+}
+.kb-bar {
+  display: flex; justify-content: space-between;
+  padding: 0 12px 6px; align-items: center;
+}
+.kb-arrows { display:flex; gap:4px; }
+.kb-arr {
+  background: white; border-radius: 4px;
+  width: 30px; height: 34px;
+  display: flex; align-items:center; justify-content:center;
+  font-size: 14px; box-shadow: 0 1px 0 rgba(0,0,0,.3);
+}
+.kb-done { color: #007AFF; font-size: 16px; font-weight: 500; }
+.kb-row { display:flex; justify-content:center; gap:5px; margin-bottom:10px; }
+.k {
+  height: 44px; border-radius: 5px; background: white;
+  display: flex; align-items:center; justify-content:center;
+  font-size: 16px; color: var(--text);
+  box-shadow: 0 1px 0 rgba(0,0,0,.3);
+  flex:1; max-width:34px;
+}
+.k.sp { background:#ADB5BD; font-size:13px; font-weight:500; }
+.k.wide { max-width:90px; font-size:13px; }
+.k.vwide { max-width:180px; font-size:14px; }
+.k.narrow { max-width:28px; }
+
+/* ============================
+   DIVIDER
+============================ */
+.divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 18px 0;
+}
+.div-line { flex:1; height:1px; background:var(--border); }
+.div-text { font-size:14px; color:var(--text4); }
+
+/* ============================
+   FACE ID ICON
+============================ */
+.face-id {
+  width: 46px; height: 46px; position: relative; margin-bottom: 6px;
+}
+
+/* ============================
+   RESET PASSWORD OPTIONS
+============================ */
+.reset-opt {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 18px; border: 1.5px solid var(--border);
+  border-radius: 14px; margin-bottom: 10px; cursor: pointer;
+}
+.reset-opt.on { border-color: var(--purple); }
+.reset-opt-info { flex:1; }
+.reset-opt-type { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.reset-opt-val { font-size: 14px; color: var(--text3); }
+
+/* ============================
+   ALL SET
+============================ */
+.allset-circle {
+  width: 120px; height: 120px; border-radius: 50%;
+  background: var(--purple-bg);
+  border: 2px dashed var(--purple-mid);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 28px; position: relative;
+}
+.conf-dot {
+  position:absolute; width:10px; height:10px;
+  border-radius:50%; background:var(--purple);
+}
+
+/* ============================
+   WELCOME HERO
+============================ */
+.hero {
+  height: 400px; background: var(--purple); flex-shrink: 0;
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.hero-cards { position: relative; width: 290px; height: 310px; }
+.hcard {
+  position: absolute; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+.hcard-c { width:165px; height:225px; left:50%; transform:translateX(-50%); top:44px; z-index:3; }
+.hcard-l { width:120px; height:175px; left:4px; top:88px; z-index:2; transform:rotate(-9deg); }
+.hcard-r { width:120px; height:175px; right:4px; top:88px; z-index:2; transform:rotate(9deg); }
+.hbadge {
+  position:absolute; background:white; border-radius:50%;
+  width:36px; height:36px; display:flex; align-items:center; justify-content:center;
+  font-size:17px; z-index:10; box-shadow:0 4px 12px rgba(0,0,0,0.2);
+}
+
+/* ============================
+   HOME INDICATOR
+============================ */
+.hi { height:34px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.hi-bar { width:130px; height:5px; background:var(--text); border-radius:3px; opacity:.18; }
+
+/* ============================
+   BOTTOM TAB BAR
+============================ */
+.tab-bar {
+  height: 82px; flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: white;
+  display: flex; align-items: flex-start;
+  padding-top: 10px;
+}
+.tab-item {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; gap: 3px;
+  cursor: pointer; color: var(--text4);
+  font-size: 10px; font-weight: 500;
+}
+.tab-item.active { color: var(--purple); }
+.tab-icon { height: 24px; display:flex; align-items:center; justify-content:center; }
+
+/* ============================
+   POST CARD (Explore feed)
+============================ */
+.post-card { padding: 0 16px 20px; }
+.post-header { display:flex; align-items:center; gap:10px; padding-bottom:10px; }
+.post-avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  flex-shrink: 0; overflow: hidden;
+}
+.post-username { font-size: 14px; font-weight: 600; color: var(--text); flex:1; }
+.post-follow {
+  font-size: 13px; font-weight: 600; color: var(--purple);
+  background: none; border: none; cursor: pointer;
+  display: flex; align-items: center; gap: 3px;
+}
+.post-follow.following { color: var(--text3); font-weight: 400; }
+.post-img {
+  width: 100%; height: 210px; border-radius: 16px;
+  overflow: hidden; position: relative; margin-bottom: 10px;
+}
+.post-img-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(0,0,0,.45); backdrop-filter: blur(4px);
+  color: white; font-size: 11px; font-weight: 500;
+  padding: 4px 10px; border-radius: 20px;
+}
+.post-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+.post-desc { font-size: 13px; color: var(--text3); line-height: 1.5; margin-bottom: 10px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.post-footer { display: flex; align-items: center; gap: 6px; }
+.mini-avatars { display:flex; }
+.mini-av { width:22px;height:22px;border-radius:50%;border:2px solid white;margin-right:-7px;overflow:hidden; }
+.post-following-count { font-size: 12px; color: var(--text3); flex:1; margin-left:12px; }
+.post-actions { display: flex; gap: 14px; }
+.post-action { background:none;border:none;cursor:pointer;color:var(--text3);font-size:18px; }
+.post-action.liked { color: var(--purple); }
+
+/* Locked post overlay */
+.post-lock-overlay {
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,.15); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+}
+.unlock-btn {
+  background: var(--purple); color: white;
+  border: none; border-radius: 30px;
+  padding: 10px 22px; font-size: 14px; font-weight: 600;
+  cursor: pointer; display: flex; align-items: center; gap: 6px;
+}
+
+/* Restaurants post (photo grid format) */
+.photo-grid { display: flex; gap: 4px; border-radius: 12px; overflow: hidden; margin-bottom:10px; }
+.photo-thumb { flex:1; height: 100px; }
+
+/* Suggested users */
+.suggested-row { display: flex; gap: 10px; padding: 0 16px 20px; }
+.suggested-card {
+  flex: 1; border: 1.5px solid var(--border); border-radius: 16px;
+  padding: 16px 12px; display: flex; flex-direction: column;
+  align-items: center; gap: 8px; text-align: center;
+}
+.sug-avatar { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; }
+.sug-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.sug-tag { font-size: 12px; color: var(--text3); }
+
+/* Trial banner */
+.trial-banner {
+  background: var(--purple-bg); border-radius: 10px;
+  padding: 10px 14px; margin: 0 16px 12px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--text2);
+}
+.trial-upgrade { color: var(--purple); font-weight: 600; margin-left: auto; font-size: 13px; }
+
+/* Story row */
+.story-row { display: flex; gap: 12px; padding: 0 16px 14px; overflow-x: auto; }
+.story-row::-webkit-scrollbar { display: none; }
+.story-item { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+.story-av {
+  width: 52px; height: 52px; border-radius: 50%;
+  border: 2.5px solid var(--purple); overflow: hidden;
+}
+.story-name { font-size: 10px; color: var(--text2); }
+
+/* Filter tabs row */
+.filter-tabs { display: flex; gap: 8px; padding: 0 16px 14px; overflow-x:auto; }
+.filter-tabs::-webkit-scrollbar { display:none; }
+.filter-tab {
+  padding: 7px 16px; border-radius: 30px; font-size: 13px;
+  font-weight: 500; border: 1.5px solid var(--border);
+  background: white; color: var(--text2); white-space: nowrap; cursor: pointer;
+}
+.filter-tab.active {
+  background: var(--text); color: white; border-color: var(--text);
+}
+
+/* Concierge FAB */
+@keyframes fab-float {
+  0%   { transform: translateY(0px) scale(1); box-shadow: 0 6px 24px rgba(124,58,237,.55), 0 0 0 0 rgba(124,58,237,.4); }
+  50%  { transform: translateY(-7px) scale(1.04); box-shadow: 0 14px 32px rgba(124,58,237,.45), 0 0 0 10px rgba(124,58,237,.08); }
+  100% { transform: translateY(0px) scale(1); box-shadow: 0 6px 24px rgba(124,58,237,.55), 0 0 0 0 rgba(124,58,237,0); }
+}
+@keyframes fab-pulse-ring {
+  0%   { transform: scale(1); opacity: .7; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+.concierge-fab {
+  position: absolute; bottom: 92px; right: 16px;
+  width: 54px; height: 54px; border-radius: 50%;
+  background: linear-gradient(135deg, #9333EA 0%, #7C3AED 60%, #6D28D9 100%);
+  color: white; border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 24px rgba(124,58,237,.55);
+  font-size: 18px; z-index: 10;
+  animation: fab-float 3s ease-in-out infinite;
+}
+.concierge-fab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(124,58,237,.35);
+  animation: fab-pulse-ring 2.4s ease-out infinite;
+  z-index: -1;
+}
+.concierge-fab::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(124,58,237,.2);
+  animation: fab-pulse-ring 2.4s ease-out infinite 0.8s;
+  z-index: -1;
+}
+.concierge-fab:active {
+  animation: none;
+  transform: scale(0.94);
+}
+
+/* Section header */
+.section-hdr {
+  font-size: 18px; font-weight: 700; color: var(--text);
+  padding: 0 16px 12px;
+}
+
+/* User profile */
+.profile-avatar-wrap { padding: 16px 20px; display:flex; gap:14px; align-items:center; }
+.up-avatar { width:68px;height:68px;border-radius:50%;overflow:hidden;flex-shrink:0; }
+.up-name { font-size:20px;font-weight:800;color:var(--text); }
+.up-handle { font-size:14px;color:var(--text3); }
+.up-bio { font-size:14px;color:var(--text2);padding:0 20px 12px;line-height:1.5; }
+.up-following-row { display:flex;align-items:center;gap:8px;padding:0 20px 14px; }
+.up-stats { display:flex;border-top:1px solid var(--border);border-bottom:1px solid var(--border); }
+.up-stat { flex:1;padding:12px 0;text-align:center; }
+.up-stat-val { font-size:18px;font-weight:800;color:var(--text); }
+.up-stat-lbl { font-size:12px;color:var(--text3); }
+.up-stat + .up-stat { border-left:1px solid var(--border); }
+.lists-grid { display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border); }
+.list-tile { background:white;overflow:hidden;cursor:pointer; }
+.list-tile-img { width:100%;height:110px; }
+.list-tile-info { padding:8px 10px 10px; }
+.list-tile-title { font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px; }
+.list-tile-count { font-size:12px;color:var(--text3); }
+
+/* List detail */
+.ld-hero { height:220px;position:relative;overflow:hidden;flex-shrink:0; }
+.ld-hero-title { font-size:22px;font-weight:800;color:white; }
+.ld-hero-sub { font-size:13px;color:rgba(255,255,255,.85);margin-top:4px; }
+.ld-author { display:flex;align-items:center;gap:10px;padding:14px 16px 10px; }
+.ld-author-av { width:36px;height:36px;border-radius:50%;overflow:hidden; }
+.ld-author-name { font-size:14px;font-weight:600;color:var(--text); }
+.ld-author-date { font-size:12px;color:var(--text3); }
+.ld-desc { font-size:14px;color:var(--text2);padding:0 16px 12px;line-height:1.5; }
+.ld-meta { display:flex;align-items:center;gap:16px;padding:0 16px 14px;font-size:13px;color:var(--text3); }
+.ld-map-btn {
+  margin:0 16px 16px; height:48px;
+  border:1.5px solid var(--border); border-radius:12px;
+  background:white; font-size:15px; color:var(--text);
+  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+}
+.day-tabs { display:flex;gap:8px;padding:0 16px 16px;overflow-x:auto; }
+.day-tabs::-webkit-scrollbar{display:none;}
+.day-tab {
+  padding:8px 16px;border-radius:30px;font-size:14px;font-weight:500;
+  border:1.5px solid var(--border);background:white;color:var(--text2);
+  white-space:nowrap;cursor:pointer;flex-shrink:0;
+}
+.day-tab.active{background:var(--purple);color:white;border-color:var(--purple);}
+.ld-section-hdr { font-size:18px;font-weight:700;color:var(--text);padding:4px 16px 10px; }
+.ld-item {
+  display:flex;align-items:center;gap:12px;
+  padding:13px 16px;border-bottom:1px solid var(--bg3);
+}
+.ld-item-icon { width:36px;height:36px;border-radius:10px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0; }
+.ld-item-name { font-size:14px;font-weight:600;color:var(--text);flex:1; }
+.ld-item-sub { font-size:12px;color:var(--text3); }
+.near-badge { background:var(--purple-bg);color:var(--purple);font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px; }
+
+/* ============================
+   FLOW NAVIGATOR (outside phone)
+============================ */
+#flow-nav {
+  margin-top: 20px;
+  display: flex; gap: 8px; flex-wrap: wrap;
+  justify-content: center; max-width: 500px;
+}
+.flow-btn {
+  padding: 6px 12px; background: white; border: 1px solid #ccc;
+  border-radius: 20px; font-size: 12px; cursor: pointer;
+  color: #555; font-family: inherit;
+}
+.flow-btn:hover { background: var(--purple); color: white; border-color: var(--purple); }
+.flow-label { font-size: 11px; color: #999; text-align: center; margin-top: 4px; width:100%; }
+
+/* =============================================
+   PROFILE + SETTINGS + BOOKINGS
+============================================= */
+
+/* Settings rows */
+.settings-section-hdr {
+  padding: 18px 16px 6px; font-size: 11px; font-weight: 700;
+  color: var(--text3); letter-spacing: .06em; text-transform: uppercase;
+}
+.settings-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border-bottom: 1px solid #F9FAFB;
+  cursor: pointer; transition: background .1s;
+}
+.settings-row:hover { background: #FAFAFA; }
+.settings-row-icon { width: 20px; display: flex; align-items: center; justify-content: center; flex-shrink:0; }
+.settings-row-label { flex: 1; font-size: 15px; color: var(--text); font-weight: 500; }
+.settings-row-value { font-size: 14px; color: var(--text3); }
+.settings-row-chevron { color: var(--text4); font-size: 14px; margin-left: 4px; }
+.settings-row.danger .settings-row-label { color: var(--red); }
+.settings-row.danger .settings-row-icon svg { stroke: var(--red); }
+
+/* Booking filter pills */
+.booking-filters { display: flex; gap: 8px; padding: 0 16px 14px; overflow-x: auto; }
+.booking-filters::-webkit-scrollbar { display:none; }
+.booking-filter {
+  padding: 8px 18px; border-radius: 100px;
+  border: 1.5px solid var(--border); background: white;
+  font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer;
+  white-space: nowrap; flex-shrink: 0; transition: all .15s;
+}
+.booking-filter.active { background: var(--purple); border-color: var(--purple); color: white; }
+
+/* Booking trip section */
+.booking-trip-hdr { padding: 14px 16px 6px; }
+.booking-trip-title { font-size: 16px; font-weight: 700; color: var(--text); }
+.booking-trip-dates { font-size: 13px; color: var(--text3); margin-top: 2px; }
+
+/* Booking cards */
+.booking-card {
+  margin: 0 16px 12px; padding: 14px 14px 14px;
+  border: 1.5px solid var(--border); border-radius: 16px; background: white;
+}
+.booking-card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.booking-card-icon {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: var(--bg3); display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.booking-status {
+  padding: 4px 10px; border-radius: 100px; font-size: 12px; font-weight: 600;
+}
+.booking-status.confirmed { background: #DCFCE7; color: #16A34A; }
+.booking-status.pending   { background: #FEF9C3; color: #CA8A04; }
+.booking-status.cancelled { background: #FEE2E2; color: #DC2626; }
+.booking-card-name { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+.booking-card-sub  { font-size: 13px; color: var(--text3); }
+.booking-card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.booking-card-detail { font-size: 13px; color: var(--text3); }
+.booking-card-price  { font-size: 18px; font-weight: 800; color: var(--text); }
+
+/* Profile page specific */
+.profile-header-row { display: flex; align-items: center; gap: 14px; padding: 0 16px 12px; }
+.profile-big-av {
+  width: 64px; height: 64px; border-radius: 50%; overflow: hidden; flex-shrink:0;
+  background: linear-gradient(135deg,#4facfe,#00f2fe);
+}
+.profile-name-block { flex: 1; }
+.profile-full-name { font-size: 20px; font-weight: 800; color: var(--text); }
+.profile-handle    { font-size: 14px; color: var(--text3); margin-top: 1px; }
+.profile-bio { padding: 0 16px 10px; font-size: 14px; color: var(--text2); line-height: 1.5; }
+.profile-stats-row {
+  display: flex; padding: 0 16px 14px; gap: 0;
+  border-bottom: 1px solid var(--border); margin-bottom: 14px;
+}
+.profile-stat { flex: 1; text-align: center; }
+.profile-stat + .profile-stat { border-left: 1px solid var(--border); }
+.profile-stat-val { font-size: 20px; font-weight: 800; color: var(--text); }
+.profile-stat-lbl { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+/* =============================================
+   MY LISTS + CREATE LIST SCREENS
+============================================= */
+
+/* Segmented Active / Past tab control */
+.seg-ctrl { display:flex; margin:0 16px 14px; background:#F3F4F6; border-radius:12px; padding:3px; flex-shrink:0; }
+.seg-tab { flex:1; padding:9px; border-radius:9px; font-size:14px; font-weight:600; color:var(--text3); text-align:center; cursor:pointer; transition:all .2s; }
+.seg-tab.active { background:white; color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.1); }
+
+/* 4-segment step progress bar */
+.step-bar { display:flex; gap:5px; padding:0 16px; margin-bottom:22px; }
+.step-seg { flex:1; height:3px; border-radius:2px; background:#E5E7EB; }
+.step-seg.done { background:var(--purple); }
+
+/* Cover photo upload zone */
+.upload-zone {
+  border:2px dashed var(--purple-mid); border-radius:14px; background:white;
+  margin:0 16px 18px; padding:30px 16px;
+  display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer;
+  transition:background .15s;
+}
+.upload-zone:hover { background:var(--purple-bg); }
+.upload-plus { font-size:24px; color:var(--text3); line-height:1; }
+.upload-label { font-size:15px; font-weight:600; color:var(--text2); }
+.upload-hint  { font-size:12px; color:var(--text4); }
+
+/* Country search + list */
+.country-search-row {
+  margin:0 16px 10px; display:flex; align-items:center; gap:10px;
+  border:1.5px solid var(--border); border-radius:100px;
+  padding:11px 16px; background:white;
+}
+.country-search-row svg { flex-shrink:0; }
+.country-search-input {
+  flex:1; border:none; outline:none; font-size:14px;
+  color:var(--text); background:transparent; font-family:inherit;
+}
+.country-scroll { overflow-y:auto; flex:1; }
+.country-scroll::-webkit-scrollbar { display:none; }
+.country-row {
+  display:flex; align-items:center; gap:12px; padding:13px 16px;
+  border-bottom:1px solid #F9FAFB; cursor:pointer; transition:background .1s;
+}
+.country-row:hover { background:#F9FAFB; }
+.country-flag { font-size:22px; flex-shrink:0; }
+.country-name { flex:1; font-size:15px; color:var(--text); }
+.country-radio {
+  width:22px; height:22px; border-radius:50%; border:2px solid #D1D5DB;
+  flex-shrink:0; display:flex; align-items:center; justify-content:center;
+  transition:all .15s;
+}
+.country-radio.on { border-color:var(--purple); background:var(--purple); }
+.country-radio.on::after { content:''; width:8px; height:8px; border-radius:50%; background:white; display:block; }
+
+/* Calendar */
+.cal-card {
+  margin:0 16px 14px; border:1.5px solid var(--border); border-radius:16px; overflow:hidden;
+}
+.cal-nav { display:flex; align-items:center; justify-content:space-between; padding:14px 18px 8px; }
+.cal-month-label { font-size:16px; font-weight:700; color:var(--text); }
+.cal-arrow { width:30px; height:30px; border:none; background:none; cursor:pointer; font-size:18px; color:var(--text3); display:flex; align-items:center; justify-content:center; border-radius:50%; }
+.cal-arrow:hover { background:#F3F4F6; }
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); padding:0 8px 12px; }
+.cal-dow { text-align:center; font-size:11px; font-weight:600; color:var(--text3); padding:4px 0 8px; }
+.cal-day {
+  text-align:center; padding:7px 2px; font-size:13px; color:var(--text);
+  cursor:pointer; border-radius:0; position:relative; transition:background .1s;
+}
+.cal-day.empty { color:transparent; pointer-events:none; }
+.cal-day.range { background:#F3F4F6; }
+.cal-day.sel-start { background:var(--text)!important; color:white; font-weight:700; border-radius:50% 0 0 50%; }
+.cal-day.sel-end   { background:var(--text)!important; color:white; font-weight:700; border-radius:0 50% 50% 0; }
+.cal-range-pill {
+  margin:0 16px 16px; background:#F3F4F6; border-radius:100px;
+  padding:12px 18px; text-align:center; font-size:14px; font-weight:500; color:var(--text);
+}
+
+/* Category chips */
+.cat-grid { display:flex; flex-wrap:wrap; gap:10px; padding:0 16px 24px; }
+.cat-chip {
+  display:flex; align-items:center; gap:6px; padding:10px 16px;
+  border-radius:100px; border:1.5px solid var(--border); background:white;
+  font-size:14px; font-weight:500; color:var(--text); cursor:pointer; transition:all .15s;
+}
+.cat-chip:hover { border-color:var(--purple-mid); }
+.cat-chip.on { background:var(--purple); border-color:var(--purple); color:white; }
+.cat-chip-plus { font-size:13px; color:var(--text3); transition:color .15s; }
+.cat-chip.on .cat-chip-plus { color:rgba(255,255,255,.8); }
+.cat-check { display:none; font-size:13px; }
+.cat-chip.on .cat-check { display:inline; }
+.cat-chip.on .cat-chip-plus { display:none; }
+
+/* My Lists card grid */
+.ml-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:0 16px 14px; }
+/* Invite friends */
+.if-contact { display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;position:relative; }
+.if-avatar { width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;transition:transform .12s; }
+.if-avatar:active { transform:scale(.92); }
+.if-badge { position:absolute;top:0;left:0;width:54px;height:54px;border-radius:50%;background:rgba(124,58,237,.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:1px; }
+.if-badge-num { font-size:15px;font-weight:700;color:white;line-height:1; }
+.if-badge svg { display:block; }
+.if-contact.sel .if-badge { display:flex; }
+.if-name { font-size:10px;color:var(--text2);text-align:center;line-height:1.2;max-width:60px; }
+/* Follow users */
+.fu-card { background:white;border:1px solid var(--border);border-radius:14px;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer; }
+.fu-avatar { width:64px;height:64px;border-radius:50%;flex-shrink:0; }
+.fu-name { font-size:13px;font-weight:600;color:var(--text);text-align:center; }
+.fu-tags { font-size:11px;color:var(--text3);text-align:center; }
+.fu-btn { width:100%;padding:8px;border-radius:8px;background:var(--purple);color:white;font-size:13px;font-weight:600;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;margin-top:2px; }
+.fu-btn.following { background:white;color:var(--text2);border:1.5px solid var(--border);font-weight:500; }
+.fu-btn:active { transform:scale(.97); }
+.ml-card { border-radius:14px; overflow:hidden; border:1px solid var(--border); cursor:pointer; transition:box-shadow .15s; }
+.ml-card:hover { box-shadow:0 4px 14px rgba(0,0,0,.1); }
+.ml-card-img { width:100%; height:106px; position:relative; }
+.ml-card-badge {
+  position:absolute; top:8px; left:8px; padding:3px 10px;
+  border-radius:100px; font-size:11px; font-weight:600;
+  display:flex; align-items:center; gap:4px; background:rgba(255,255,255,.92);
+}
+.ml-card-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+.ml-card-info { padding:8px 10px 10px; background:white; }
+.ml-card-title { font-size:13px; font-weight:700; color:var(--text); margin-bottom:2px; }
+.ml-card-count { font-size:12px; color:var(--text3); }
+
+/* Upgrade to create more lists banner */
+.ml-upgrade {
+  margin:4px 16px 14px; background:var(--purple-bg); border-radius:12px;
+  padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.ml-upgrade-left { display:flex; align-items:center; gap:8px; }
+.ml-upgrade-text { font-size:13px; color:var(--purple); font-weight:500; }
+.ml-upgrade-btn { font-size:13px; font-weight:700; color:var(--purple); background:none; border:none; cursor:pointer; white-space:nowrap; }
+
+/* Visibility toggle row */
+.visibility-row { padding:16px 16px 8px; }
+.visibility-label { font-size:13px; color:var(--text3); margin-bottom:8px; }
+.visibility-label span { font-weight:500; color:var(--text2); }
+.toggle-row { display:flex; align-items:center; justify-content:space-between; }
+.toggle-row-label { font-size:15px; color:var(--text); }
+
+/* =============================================
+   AI CONCIERGE BOTTOM SHEET
+============================================= */
+@keyframes sheet-in  { from { transform: translateY(100%) } to { transform: translateY(0) } }
+@keyframes sheet-out { from { transform: translateY(0) }    to { transform: translateY(100%) } }
+@keyframes msg-in    { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:translateY(0) } }
+@keyframes spin      { to { transform: rotate(360deg) } }
+@keyframes dot-fade  { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+.cs-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.48);
+  z-index: 60;
+  opacity: 0; pointer-events: none;
+  transition: opacity .3s ease;
+  border-radius: inherit;
+}
+.cs-overlay.visible { opacity:1; pointer-events:all; }
+
+.cs-sheet {
+  position: absolute; bottom:0; left:0; right:0;
+  background: white;
+  border-radius: 24px 24px 0 0;
+  z-index: 61;
+  transform: translateY(100%);
+  transition: transform .38s cubic-bezier(.32,1.1,.64,1);
+  display: flex; flex-direction: column;
+  max-height: 92%;
+  overflow: hidden;
+}
+.cs-sheet.open { transform: translateY(0); }
+
+/* Drag handle */
+.cs-handle {
+  width: 36px; height: 4px; border-radius: 2px;
+  background: #D1D5DB; margin: 10px auto 4px; flex-shrink:0;
+}
+
+/* Sheet header */
+.cs-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 16px 10px; flex-shrink:0;
+  border-bottom: 1px solid #F3F4F6;
+}
+.cs-logo {
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 1.5px solid var(--purple); background: white;
+  display: flex; align-items: center; justify-content: center; flex-shrink:0;
+}
+.cs-header-text { flex: 1; }
+.cs-title {
+  font-size: 15px; font-weight: 700; color: var(--text);
+  display: flex; align-items: center; gap: 6px;
+}
+.cs-online-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex-shrink:0;
+}
+.cs-subtitle { font-size: 12px; color: var(--text3); margin-top: 1px; }
+.cs-close {
+  width: 28px; height: 28px; border-radius: 50%; background: #F3F4F6;
+  border: none; cursor: pointer; font-size: 14px; color: var(--text3);
+  display: flex; align-items: center; justify-content: center; flex-shrink:0;
+}
+
+/* Scrollable messages area */
+.cs-messages {
+  flex: 1; overflow-y: auto; padding: 16px 16px 4px;
+  display: flex; flex-direction: column; gap: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+.cs-messages::-webkit-scrollbar { display: none; }
+
+/* Welcome hero */
+.cs-welcome-hero {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 10px; padding: 28px 0 20px;
+}
+.cs-hero-icon {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--purple);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 8px 24px rgba(124,58,237,.35);
+}
+.cs-welcome-title { font-size: 22px; font-weight: 800; color: var(--text); text-align:center; line-height:1.3; }
+
+/* Quick action chips */
+.cs-quick-actions { display: flex; flex-direction: column; gap: 10px; padding: 0 0 6px; }
+.cs-chip-action {
+  display: flex; align-items: center; gap: 8px;
+  padding: 14px 16px; border-radius: 100px;
+  border: 1.5px solid var(--border); background: white;
+  font-size: 14px; font-weight: 500; color: var(--text);
+  cursor: pointer; text-align: left;
+  transition: border-color .15s, background .15s;
+}
+.cs-chip-action:hover { border-color: var(--purple); background: var(--purple-bg); }
+.cs-chip-icon { font-size: 15px; flex-shrink: 0; }
+
+/* Chat bubbles */
+.cs-bubble-row {
+  display: flex; gap: 8px; align-items: flex-end;
+  animation: msg-in .25s ease both;
+}
+.cs-bubble-row.user { justify-content: flex-end; }
+.cs-ai-av {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--text); color: white;
+  font-size: 9px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex-shrink:0;
+}
+.cs-bubble {
+  max-width: 80%; padding: 11px 14px; border-radius: 18px;
+  font-size: 14px; line-height: 1.45; color: var(--text);
+}
+.cs-bubble.ai   { background: #F3F4F6; border-radius: 4px 18px 18px 18px; }
+.cs-bubble.user { background: var(--purple-bg); color: var(--text); border-radius: 18px 18px 4px 18px; }
+
+/* Typing indicator */
+.cs-typing { display: flex; gap: 4px; align-items: center; padding: 10px 14px; }
+.cs-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #9CA3AF;
+  animation: dot-fade 1.4s ease infinite;
+}
+.cs-dot:nth-child(2) { animation-delay: .2s; }
+.cs-dot:nth-child(3) { animation-delay: .4s; }
+
+/* Quick reply chips row */
+.cs-replies { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 6px; }
+.cs-reply {
+  padding: 8px 14px; border-radius: 100px;
+  border: 1.5px solid var(--border); background: white;
+  font-size: 13px; font-weight: 500; color: var(--text);
+  cursor: pointer; transition: all .15s;
+}
+.cs-reply:hover, .cs-reply.selected { border-color: var(--purple); color: var(--purple); background: var(--purple-bg); }
+
+/* Interest multi-select chips */
+.cs-interests { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 6px; }
+.cs-interest {
+  padding: 9px 14px; border-radius: 100px;
+  border: 1.5px solid var(--border); background: white;
+  font-size: 13px; font-weight: 500; color: var(--text);
+  cursor: pointer; transition: all .15s;
+}
+.cs-interest.on { border-color: var(--purple); color: var(--purple); background: var(--purple-bg); }
+
+/* Create list CTA */
+.cs-create-btn {
+  width: 100%; padding: 16px; border-radius: 14px;
+  background: var(--purple); color: white;
+  font-size: 15px; font-weight: 700; border: none;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 4px;
+  box-shadow: 0 6px 20px rgba(124,58,237,.35);
+  animation: msg-in .3s ease both;
+}
+.cs-create-btn:active { transform: scale(.97); }
+
+/* Loading / building state */
+.cs-progress-card {
+  background: #F9FAFB; border-radius: 16px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;
+  animation: msg-in .3s ease both;
+}
+.cs-progress-row { display: flex; align-items: center; gap: 10px; }
+.cs-progress-icon { width: 18px; height: 18px; flex-shrink: 0; }
+.cs-progress-label { font-size: 14px; color: var(--text3); }
+.cs-progress-label.done { color: var(--text); font-weight: 600; }
+.cs-progress-label.active { color: var(--text2); }
+.cs-progress-note { font-size: 12px; color: var(--text4); text-align: center; }
+
+/* Result trip card */
+.cs-trip-card {
+  border-radius: 16px; overflow: hidden;
+  background: #1a4a6b; margin-bottom: 4px;
+  animation: msg-in .3s ease both;
+}
+.cs-trip-hero {
+  width: 100%; height: 170px;
+  background: linear-gradient(160deg,#8a6d5a,#4a3028,#1a1010);
+  position: relative;
+}
+.cs-trip-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,.65) 0%, rgba(0,0,0,.1) 55%);
+  display: flex; align-items: flex-end; padding: 14px;
+}
+.cs-trip-title { font-size: 20px; font-weight: 800; color: white; }
+.cs-trip-sub { font-size: 13px; color: rgba(255,255,255,.85); margin-top: 3px; }
+.cs-view-btn {
+  width: 100%; padding: 15px; background: white;
+  border: 1.5px solid var(--border); border-radius: 0 0 16px 16px;
+  font-size: 15px; font-weight: 600; color: var(--text);
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.cs-view-btn:hover { background: #F9FAFB; }
+
+/* Upsell banner — pinned ABOVE input bar */
+.cs-upsell {
+  display: none; /* hidden until triggered */
+  align-items: center; justify-content: space-between; gap: 10px;
+  padding: 13px 16px; background: white;
+  border-top: 1px solid var(--border); flex-shrink: 0;
+  animation: msg-in .3s ease both;
+}
+.cs-upsell.visible { display: flex; }
+.cs-upsell-text { font-size: 13px; color: var(--text2); line-height: 1.4; }
+.cs-upsell-text strong { display:block; color: var(--text); font-weight: 700; margin-bottom:1px; }
+.cs-premium-btn {
+  padding: 10px 18px; background: var(--purple); color: white;
+  border: none; border-radius: 100px;
+  font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Bottom input bar */
+.cs-input-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px 14px; flex-shrink:0; border-top: 1px solid #F3F4F6;
+  background: white;
+}
+.cs-input-bar.dimmed .cs-input { color: var(--text4); pointer-events: none; }
+.cs-input-bar.dimmed .cs-send { background: #E5E7EB; pointer-events: none; }
+.cs-input {
+  flex: 1; padding: 12px 16px; border-radius: 100px;
+  border: 1.5px solid var(--border); background: #F9FAFB;
+  font-size: 14px; color: var(--text); outline: none;
+  font-family: inherit;
+}
+.cs-input::placeholder { color: var(--text4); }
+.cs-input:focus { border-color: var(--purple-mid); background: white; }
+.cs-send {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--purple); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; flex-shrink:0;
+  transition: transform .15s;
+}
+.cs-send:active { transform: scale(.9); }
+.cs-send.dim { background: #E5E7EB; }
+</style>
+</head>
+<body>
+
+<div id="phone">
+
+<!-- ================================================
+     1. SPLASH
+================================================ -->
+<div class="screen" id="s-splash" onclick="go('s-welcome')">
+  <div class="sb">
+    <span>9:41</span>
+    <div class="sb-right">
+      <svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="5" width="3" height="6" rx=".8" fill="#111827"/><rect x="4.7" y="3.3" width="3" height="7.7" rx=".8" fill="#111827"/><rect x="9.4" y="1.5" width="3" height="9.5" rx=".8" fill="#111827"/><rect x="14.1" y="0" width="3" height="11" rx=".8" fill="#111827"/></svg>
+      <svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.8C10.5 2.8 12.7 3.8 14.3 5.4L15.6 4.1C13.7 2.1 11 1 8 1s-5.7 1.1-7.6 3.1l1.3 1.3C3.3 3.8 5.5 2.8 8 2.8zm0 2.8c1.7 0 3.2.7 4.3 1.8l1.3-1.3C12.1 4.6 10.2 3.8 8 3.8S3.9 4.6 2.4 6.1l1.3 1.3C4.8 6.3 6.3 5.6 8 5.6zm0 2.8c.8 0 1.6.3 2.1.9L8 11.5 5.9 9.3c.5-.6 1.3-.9 2.1-.9z" fill="#111827"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12"><rect x=".75" y=".75" width="20.5" height="10.5" rx="2.25" stroke="#111827" stroke-width="1.5" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.5" fill="#111827"/><path d="M22.5 4v4a1.8 1.8 0 000-4z" fill="#111827"/></svg>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+      <!-- Meros Logo -->
+      <svg width="76" height="84" viewBox="0 0 76 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#2D3A4A" stroke-width="1.5" fill="none" stroke-linecap="round">
+          <ellipse cx="38" cy="37" rx="31" ry="33"/>
+          <ellipse cx="38" cy="37" rx="19" ry="31" transform="rotate(38 38 37)"/>
+          <ellipse cx="38" cy="37" rx="19" ry="31" transform="rotate(-38 38 37)"/>
+          <ellipse cx="38" cy="37" rx="30" ry="14"/>
+          <polygon points="38,23 51,37 38,51 25,37" stroke-linejoin="round"/>
+          <path d="M32 70 L38 80 L44 70"/>
+        </g>
+      </svg>
+      <span style="font-size:34px;font-weight:800;color:#2D3A4A;letter-spacing:-.5px;">Meros</span>
+    </div>
+  </div>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     2. WELCOME
+================================================ -->
+<div class="screen hidden" id="s-welcome">
+  <div class="hero">
+    <div class="hero-cards">
+      <!-- Left card -->
+      <div class="hcard hcard-l" style="background:linear-gradient(150deg,#1a1a35,#4a3f70);">
+        <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.5),transparent);display:flex;align-items:flex-end;padding:8px;">
+          <span style="font-size:9px;color:white;font-weight:600;">NYC</span>
+        </div>
+      </div>
+      <div class="hbadge" style="left:18px;top:106px;">✈️</div>
+      <!-- Center card -->
+      <div class="hcard hcard-c" style="background:linear-gradient(160deg,#87CEEB,#3a7bd5);">
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">
+          <svg width="52" height="78" viewBox="0 0 52 78" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="1.4">
+            <path d="M26 4 L10 74 M26 4 L42 74"/>
+            <path d="M16 26 Q26 18 36 26"/>
+            <path d="M12 48 Q26 38 40 48"/>
+            <path d="M8 68 Q26 60 44 68"/>
+          </svg>
+        </div>
+        <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.4),transparent);display:flex;align-items:flex-end;padding:10px;">
+          <span style="font-size:11px;color:white;font-weight:600;">Paris, France</span>
+        </div>
+      </div>
+      <!-- Right card -->
+      <div class="hcard hcard-r" style="background:linear-gradient(150deg,#e8c87c,#8B6914);">
+        <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.4),transparent);display:flex;align-items:flex-end;padding:8px;">
+          <span style="font-size:9px;color:white;font-weight:600;">Amsterdam</span>
+        </div>
+      </div>
+      <div class="hbadge" style="right:18px;top:110px;">❤️</div>
+      <div class="hbadge" style="left:50%;transform:translateX(-50%);bottom:6px;">🔍</div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 24px 0;">
+    <h1 class="h1" style="text-align:center;margin-bottom:10px;margin-top:24px;">Welcome to Meros</h1>
+    <p class="body" style="text-align:center;margin-bottom:28px;">Lorem ipsum dolor sit amet consectetur. Ullamcorper dictum tincidunt in tincidunt.</p>
+    <button class="btn btn-primary" onclick="go('s-ob1')">Get started</button>
+    <div style="height:10px;"></div>
+    <button class="btn btn-outline" onclick="go('s-login')">I already have an account</button>
+  </div>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     3. ONBOARDING 1 – Build your itinerary
+================================================ -->
+<div class="screen hidden" id="s-ob1">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+    <div class="ob-img">🗺️</div>
+    <div style="padding:0 24px;">
+      <div class="dots">
+        <div class="dot active"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+      <h2 style="font-size:26px;font-weight:800;color:var(--text);text-align:center;margin-bottom:10px;">Build your itinerary</h2>
+      <p class="body" style="text-align:center;">Crete a list, add places and organice your itinerary!</p>
+    </div>
+  </div>
+  <div style="padding:20px 24px;">
+    <button class="btn btn-primary" onclick="go('s-ob2')">Continue</button>
+  </div>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     4. ONBOARDING 2 – Discover and share
+================================================ -->
+<div class="screen hidden" id="s-ob2">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+    <div class="ob-img">🌍</div>
+    <div style="padding:0 24px;">
+      <div class="dots">
+        <div class="dot"></div>
+        <div class="dot active"></div>
+        <div class="dot"></div>
+      </div>
+      <h2 style="font-size:26px;font-weight:800;color:var(--text);text-align:center;margin-bottom:10px;">Discover and share</h2>
+      <p class="body" style="text-align:center;">Invite your friends, family or anyone else! Discover other users lists</p>
+    </div>
+  </div>
+  <div style="padding:20px 24px;">
+    <button class="btn btn-primary" onclick="go('s-ob3')">Continue</button>
+  </div>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     5. ONBOARDING 3 – Share your travel moments
+================================================ -->
+<div class="screen hidden" id="s-ob3">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+    <div class="ob-img">📸</div>
+    <div style="padding:0 24px;">
+      <div class="dots">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot active"></div>
+      </div>
+      <h2 style="font-size:26px;font-weight:800;color:var(--text);text-align:center;margin-bottom:10px;">Share your travel moments</h2>
+      <p class="body" style="text-align:center;">Post the places you've been &amp; share them with your community</p>
+    </div>
+  </div>
+  <div style="padding:20px 24px;">
+    <button class="btn btn-primary" onclick="go('s-phone')">Continue</button>
+  </div>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     6. SIGN UP – Phone / Email
+================================================ -->
+<div class="screen hidden" id="s-phone">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()">
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5 L1.5 8 L8.5 14.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      &nbsp;Sign up
+    </button>
+  </div>
+  <div class="scroll-body" style="padding:0 24px;">
+    <div class="tab-switch" id="signup-tabs">
+      <button class="tab-switch-btn active" id="tab-phone" onclick="switchSignupTab('phone')">Phone</button>
+      <button class="tab-switch-btn" id="tab-email" onclick="switchSignupTab('email')">Email</button>
+    </div>
+
+    <!-- Phone fields -->
+    <div id="phone-fields">
+      <h2 class="h2" style="margin-bottom:6px;">Sign up information</h2>
+      <p class="body" style="margin-bottom:20px;">Enter the mobile number where you can be contacted. No one will see this in your profile</p>
+      <div class="input-wrap">
+        <span class="label">Phone number</span>
+        <div class="input-row">
+          <div class="country-select">
+            <span>🇺🇸</span>
+            <span>US +1</span>
+            <svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="#6B7280" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+          </div>
+          <input class="input" type="tel" placeholder="Enter your phone number" id="phone-input" oninput="checkPhoneInput()" style="flex:1;">
+        </div>
+      </div>
+    </div>
+
+    <!-- Email fields (hidden by default) -->
+    <div id="email-fields" style="display:none;">
+      <h2 class="h2" style="margin-bottom:6px;">Sign up information</h2>
+      <p class="body" style="margin-bottom:20px;">Enter the email where you can be contacted. No one will see this in your profile</p>
+      <div class="input-wrap">
+        <span class="label">Email</span>
+        <input class="input" type="email" placeholder="Enter your email" id="email-input" oninput="checkEmailInput()">
+      </div>
+    </div>
+
+    <div class="checkbox-row">
+      <div class="checkbox" id="terms-cb" onclick="toggleTerms()"></div>
+      <p class="checkbox-text">I agree with the <span class="link">Terms &amp; conditions</span> and the <span class="link">Privacy Policy</span></p>
+    </div>
+    <button class="btn btn-primary off" id="send-code-btn" onclick="go('s-otp')">Send code</button>
+  </div>
+  <div style="height:8px;"></div>
+  <!-- Fake keyboard -->
+  <div class="keyboard">
+    <div class="kb-bar">
+      <div class="kb-arrows">
+        <div class="kb-arr">▲</div><div class="kb-arr">▼</div>
+      </div>
+      <span class="kb-done">Done</span>
+    </div>
+    <div class="kb-row">
+      <div class="k">1</div><div class="k">2</div><div class="k">3</div>
+      <div class="k">4</div><div class="k">5</div><div class="k">6</div>
+      <div class="k">7</div><div class="k">8</div><div class="k">9</div>
+      <div class="k">0</div>
+    </div>
+    <div class="kb-row">
+      <div class="k">-</div><div class="k">/</div><div class="k">:</div>
+      <div class="k">;</div><div class="k">(</div><div class="k">)</div>
+      <div class="k">€</div><div class="k">&amp;</div><div class="k">@</div>
+      <div class="k">"</div>
+    </div>
+    <div class="kb-row">
+      <div class="k sp wide">#+=</div>
+      <div class="k">.</div><div class="k">,</div><div class="k">?</div>
+      <div class="k">!</div><div class="k">'</div>
+      <div class="k sp wide">⌫</div>
+    </div>
+    <div class="kb-row">
+      <div class="k sp wide">123</div>
+      <div class="k vwide">space</div>
+      <div class="k sp wide">return</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================
+     7. OTP – Confirmation code
+================================================ -->
+<div class="screen hidden" id="s-otp">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()">
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5 L1.5 8 L8.5 14.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      &nbsp;Confirmation code
+    </button>
+  </div>
+  <div class="scroll-body" style="padding:0 24px;">
+    <h2 class="h1" style="margin-bottom:10px;margin-top:4px;">Enter the confirmation code</h2>
+    <p class="body" style="margin-bottom:4px;">To confirm your account, enter the 6 digit code we sent to <strong style="color:var(--text);">+1 232 432 237</strong></p>
+    <div class="otp-row">
+      <div class="otp-box">2</div>
+      <div class="otp-box">7</div>
+      <div class="otp-box">5</div>
+      <div class="otp-box">9</div>
+      <div class="otp-box">1</div>
+      <div class="otp-box">4</div>
+    </div>
+    <button class="btn btn-primary" onclick="go('s-pricing')" style="margin-bottom:14px;">Continue</button>
+    <button class="btn-text">Resend code</button>
+  </div>
+  <!-- Fake keyboard -->
+  <div class="keyboard" style="margin-top:auto;">
+    <div class="kb-bar">
+      <div class="kb-arrows">
+        <div class="kb-arr">▲</div><div class="kb-arr">▼</div>
+      </div>
+      <span class="kb-done">Done</span>
+    </div>
+    <div class="kb-row">
+      <div class="k">1</div><div class="k">2</div><div class="k">3</div>
+      <div class="k">4</div><div class="k">5</div><div class="k">6</div>
+      <div class="k">7</div><div class="k">8</div><div class="k">9</div>
+      <div class="k">0</div>
+    </div>
+    <div class="kb-row">
+      <div class="k">-</div><div class="k">/</div><div class="k">:</div>
+      <div class="k">;</div><div class="k">(</div><div class="k">)</div>
+      <div class="k">€</div><div class="k">&amp;</div><div class="k">@</div>
+      <div class="k">"</div>
+    </div>
+    <div class="kb-row">
+      <div class="k sp wide">#+=</div>
+      <div class="k">.</div><div class="k">,</div><div class="k">?</div>
+      <div class="k">!</div><div class="k">'</div>
+      <div class="k sp wide">⌫</div>
+    </div>
+    <div class="kb-row">
+      <div class="k sp wide">123</div>
+      <div class="k vwide">space</div>
+      <div class="k sp wide">return</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================
+     8. PRICING – Free trial
+================================================ -->
+<div class="screen hidden" id="s-pricing">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="scroll-body" style="padding:0 24px 24px;">
+    <h1 class="h1" style="margin-top:16px;margin-bottom:8px;">Start your 7 day free trial</h1>
+    <p class="body" style="margin-bottom:20px;">Unlock all premium features. Cancel anytime</p>
+
+    <!-- Card 1: Free trial -->
+    <div class="price-card" id="card-free" onclick="selectPlan('free')">
+      <div class="price-card-top">
+        <div>
+          <div class="price-name">7 day trial</div>
+          <div class="price-amount">$0.00 <span>per month</span></div>
+        </div>
+        <div class="radio" id="radio-free"></div>
+      </div>
+      <div class="feature-list">
+        <div class="feat"><span class="feat-icon check">✓</span><span>Up to 2 dynamic lists, lifetime</span></div>
+        <div class="feat"><span class="feat-icon check">✓</span><span>Share with friends or publicly</span></div>
+        <div class="feat"><span class="feat-icon check">✓</span><span>Photos &amp; video on list items</span></div>
+        <div class="feat"><span class="feat-icon cross">✕</span><span style="color:var(--text4);">No private AI assistant</span></div>
+        <div class="feat"><span class="feat-icon cross">✕</span><span style="color:var(--text4);">No subscriber tier/following tools</span></div>
+      </div>
+    </div>
+
+    <!-- Card 2: Monthly plan (selected) -->
+    <div class="price-card selected" id="card-monthly" onclick="selectPlan('monthly')">
+      <div class="badge-best">BEST VALUE</div>
+      <div class="price-card-top">
+        <div>
+          <div class="price-name">Monthly Plan</div>
+          <div class="price-amount">$1.00 <span>per month</span></div>
+        </div>
+        <div class="radio on" id="radio-monthly"></div>
+      </div>
+      <div class="feature-list">
+        <div class="feat"><span class="feat-icon check">✓</span><span>Unlimited dynamic lists</span></div>
+        <div class="feat"><span class="feat-icon check">✓</span><span>Private AI experience assistant</span></div>
+        <div class="feat"><span class="feat-icon check">✓</span><span>Geo-aware curation, current + future location</span></div>
+        <div class="feat"><span class="feat-icon check">✓</span><span>Subscriber tier &amp; follower growth methods</span></div>
+        <div class="feat"><span class="feat-icon check">✓</span><span>Full media &amp; booking features</span></div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="pricing-cta" onclick="go('s-personalize')" style="margin-bottom:12px;">Start monthly plan</button>
+    <p class="caption">You won't be charged until your trial ends.<br>Cancel anytime. Renews automatically</p>
+  </div>
+</div>
+
+<!-- ================================================
+     9. PERSONALIZE – Interests
+================================================ -->
+<div class="screen hidden" id="s-personalize">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="padding:0 20px 6px;">
+    <div class="progress-bar" style="padding:0;margin-top:8px;">
+      <div class="prog-seg done"></div>
+      <div class="prog-seg done"></div>
+      <div class="prog-seg"></div>
+    </div>
+  </div>
+  <div class="scroll-body" style="padding:0 24px 20px;">
+    <h1 class="h1" style="margin-bottom:8px;">Personalize your<br>experience</h1>
+    <p class="body" style="margin-bottom:20px;">Select the the topics you're most interested in.</p>
+    <div class="tags" id="tags-container">
+      <div class="tag" onclick="toggleTag(this)"><span>🍽️</span>Restaurants<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🏨</span>Hotels<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🏛️</span>Attractions<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>✈️</span>Flights<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🏺</span>Museums<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🍹</span>Food &amp; Drinks<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🌲</span>Outdoor<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🛍️</span>Shopping<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>💆</span>Wellness<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🌙</span>Nightlife<span class="tag-plus">+</span></div>
+      <div class="tag" onclick="toggleTag(this)"><span>🎉</span>Events<span class="tag-plus">+</span></div>
+    </div>
+  </div>
+  <div style="padding:0 24px 20px;">
+    <button class="btn btn-primary off" id="personalize-continue" onclick="go('s-location')">Continue</button>
+    <div style="height:8px;"></div>
+    <button class="btn-text" onclick="go('s-location')">Skip for now</button>
+  </div>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     10. ADD LOCATION
+================================================ -->
+<div class="screen hidden" id="s-location">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="padding:0 20px 6px;">
+    <div class="progress-bar" style="padding:0;margin-top:8px;">
+      <div class="prog-seg done"></div>
+      <div class="prog-seg done"></div>
+      <div class="prog-seg"></div>
+    </div>
+  </div>
+  <div style="flex:1;padding:0 24px;display:flex;flex-direction:column;">
+    <h1 class="h1" style="margin-bottom:8px;">Add your location</h1>
+    <p class="body" style="margin-bottom:20px;">Lorem ipsum dolor sit amet consectetur. Varius.</p>
+    <!-- Map placeholder -->
+    <div style="flex:1;background:var(--bg3);border-radius:18px;display:flex;align-items:center;justify-content:center;margin-bottom:24px;">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="8" fill="#E5E7EB"/><path d="M12 16C12 11.6 15.6 8 20 8s8 3.6 8 8c0 5.5-8 16-8 16s-8-10.5-8-16zm8 3a3 3 0 100-6 3 3 0 000 6z" fill="#9CA3AF"/></svg>
+    </div>
+  </div>
+  <div style="padding:0 24px 20px;">
+    <button class="btn btn-primary" onclick="go('s-set-profile')" style="margin-bottom:10px;">Use my current location</button>
+    <button class="btn-text" onclick="go('s-set-profile')">Select manually</button>
+  </div>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     11. SET PROFILE
+================================================ -->
+<div class="screen hidden" id="s-set-profile">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="padding:0 20px 6px;">
+    <div class="progress-bar" style="padding:0;margin-top:8px;">
+      <div class="prog-seg done"></div>
+      <div class="prog-seg done"></div>
+      <div class="prog-seg done"></div>
+    </div>
+  </div>
+  <div class="scroll-body" style="padding:0 24px 20px;">
+    <h1 class="h1" style="margin-bottom:6px;">Set your profile</h1>
+    <p class="body" style="margin-bottom:20px;">Lorem ipsum dolor sit amet consectetur. Varius.</p>
+    <!-- Avatar -->
+    <div style="width:82px;height:82px;border-radius:50%;border:2px dashed var(--purple);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;cursor:pointer;">
+      <span style="font-size:26px;color:var(--purple);font-weight:300;">+</span>
+    </div>
+    <div class="input-wrap">
+      <span class="label">Name</span>
+      <input class="input" type="text" placeholder="Add your name">
+    </div>
+    <div class="input-wrap">
+      <span class="label">Nickname</span>
+      <input class="input" type="text" placeholder="Add your nickname">
+    </div>
+    <div class="input-wrap">
+      <span class="label">Email</span>
+      <input class="input" type="email" value="chris235@gmail.com">
+    </div>
+    <div class="input-wrap">
+      <span class="label">Phone number</span>
+      <div class="input-row">
+        <div class="country-select" style="min-width:72px;">
+          <span>🇺🇸</span><span>US</span>
+          <svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="#6B7280" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+        </div>
+        <input class="input" type="tel" placeholder="Eg. +1 555-123-4567" style="flex:1;">
+      </div>
+    </div>
+    <div class="input-wrap">
+      <span class="label">Country</span>
+      <div class="input" style="display:flex;align-items:center;gap:8px;">
+        <span>🇺🇸</span>
+        <svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="#6B7280" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+        <span style="color:var(--text);">United States</span>
+      </div>
+    </div>
+    <div class="input-wrap">
+      <span class="label">City</span>
+      <input class="input" type="text" value="New York, NY">
+    </div>
+    <button class="btn btn-primary" onclick="go('s-invite-friends')" style="margin-top:8px;margin-bottom:10px;">Finish</button>
+    <button class="btn-text" onclick="go('s-invite-friends')">Skip for now</button>
+  </div>
+</div>
+
+<!-- ================================================
+     12a. INVITE 5 FRIENDS
+================================================ -->
+<div class="screen hidden" id="s-invite-friends" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5 L1.5 8 L8.5 14.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp;Back</button>
+    <span class="nav-title">Invite friends</span>
+  </div>
+  <!-- Header -->
+  <div style="padding:8px 24px 16px;text-align:center;flex-shrink:0;">
+    <!-- 3 overlapping avatars -->
+    <div style="display:flex;justify-content:center;align-items:center;margin-bottom:10px;">
+      <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#C5A882,#A8836A);border:2.5px solid white;display:flex;align-items:center;justify-content:center;position:relative;z-index:3;margin-right:-10px;">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="4" fill="white" opacity=".9"/><path d="M3 19c0-4.4 3.6-8 8-8s8 3.6 8 8" fill="white" opacity=".9"/></svg>
+      </div>
+      <div style="width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#8BA3C5,#6A82A8);border:2.5px solid white;display:flex;align-items:center;justify-content:center;position:relative;z-index:4;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="9" r="4.5" fill="white" opacity=".9"/><path d="M3 21c0-5 4-9 9-9s9 4 9 9" fill="white" opacity=".9"/></svg>
+      </div>
+      <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#B5A8C5,#9A82B0);border:2.5px solid white;display:flex;align-items:center;justify-content:center;position:relative;z-index:3;margin-left:-10px;">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="4" fill="white" opacity=".9"/><path d="M3 19c0-4.4 3.6-8 8-8s8 3.6 8 8" fill="white" opacity=".9"/></svg>
+      </div>
+    </div>
+    <h2 style="font-size:18px;font-weight:700;color:var(--text);line-height:1.3;">Invite 5 friends to join the app</h2>
+  </div>
+  <!-- Contacts grid -->
+  <div class="scroll-body" style="padding:0 16px 8px;">
+    <div id="if-grid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px 6px;padding-bottom:8px;">
+    </div>
+  </div>
+  <!-- CTA -->
+  <div style="padding:12px 24px 32px;flex-shrink:0;">
+    <button class="btn btn-primary off" id="invite-btn" style="margin:0;" onclick="go('s-follow-users')">Invite friends</button>
+  </div>
+</div>
+
+<!-- ================================================
+     12b. FOLLOW USERS
+================================================ -->
+<div class="screen hidden" id="s-follow-users" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5 L1.5 8 L8.5 14.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp;Back</button>
+    <span class="nav-title">Follow users</span>
+  </div>
+  <!-- Header -->
+  <div style="padding:8px 24px 4px;flex-shrink:0;">
+    <h1 class="h1" style="margin-bottom:6px;">Suggested creators</h1>
+    <p class="body" style="margin-bottom:8px;">Follow creators with similar interests. Here are some we think you'll love!</p>
+    <p style="text-align:center;font-size:13px;color:var(--text4);font-weight:500;">Follow 3 or more</p>
+  </div>
+  <!-- Creator grid -->
+  <div class="scroll-body" style="padding:8px 12px 8px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <!-- Card template — 6 cards -->
+      <div class="fu-card">
+        <div class="fu-avatar" style="background:linear-gradient(135deg,#C5A882,#A8836A);"></div>
+        <div class="fu-name">@jessie_travels</div>
+        <div class="fu-tags">Adventure • Fun</div>
+        <button class="fu-btn" onclick="toggleFollow(this)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow</button>
+      </div>
+      <div class="fu-card">
+        <div class="fu-avatar" style="background:linear-gradient(135deg,#8BA3C5,#6A82A8);"></div>
+        <div class="fu-name">@marco_photo</div>
+        <div class="fu-tags">Adventure • Fun</div>
+        <button class="fu-btn" onclick="toggleFollow(this)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow</button>
+      </div>
+      <div class="fu-card">
+        <div class="fu-avatar" style="background:linear-gradient(135deg,#A8B8A0,#7A9870);"></div>
+        <div class="fu-name">@surf_life</div>
+        <div class="fu-tags">Adventure • Fun</div>
+        <button class="fu-btn" onclick="toggleFollow(this)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow</button>
+      </div>
+      <div class="fu-card">
+        <div class="fu-avatar" style="background:linear-gradient(135deg,#C5C0A8,#A89870);"></div>
+        <div class="fu-name">@cityexplorer</div>
+        <div class="fu-tags">Adventure • Fun</div>
+        <button class="fu-btn" onclick="toggleFollow(this)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow</button>
+      </div>
+      <div class="fu-card">
+        <div class="fu-avatar" style="background:linear-gradient(135deg,#9AAFCA,#6A88A8);"></div>
+        <div class="fu-name">@foodie_rome</div>
+        <div class="fu-tags">Food • Culture</div>
+        <button class="fu-btn" onclick="toggleFollow(this)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow</button>
+      </div>
+      <div class="fu-card">
+        <div class="fu-avatar" style="background:linear-gradient(135deg,#B5A8C5,#9A82B0);"></div>
+        <div class="fu-name">@alpine_hiker</div>
+        <div class="fu-tags">Nature • Adventure</div>
+        <button class="fu-btn" onclick="toggleFollow(this)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow</button>
+      </div>
+    </div>
+  </div>
+  <!-- CTA -->
+  <div style="padding:12px 24px 32px;flex-shrink:0;">
+    <button class="btn btn-primary off" id="follow-continue-btn" style="margin:0;" onclick="go('s-allset')">Continue</button>
+  </div>
+</div>
+
+<!-- ================================================
+     12. ALL SET
+================================================ -->
+<div class="screen hidden" id="s-allset">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;">
+    <div class="allset-circle">
+      <!-- Purple check -->
+      <svg width="46" height="46" viewBox="0 0 46 46" fill="none">
+        <path d="M10 23 L19 32 L36 14" stroke="#7C3AED" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <!-- Confetti dots -->
+      <div class="conf-dot" style="top:-5px;left:50%;transform:translateX(-50%);"></div>
+      <div class="conf-dot" style="top:10px;right:-5px;"></div>
+      <div class="conf-dot" style="bottom:10px;right:-5px;"></div>
+      <div class="conf-dot" style="bottom:-5px;left:50%;transform:translateX(-50%);"></div>
+      <div class="conf-dot" style="bottom:10px;left:-5px;"></div>
+      <div class="conf-dot" style="top:10px;left:-5px;"></div>
+    </div>
+    <h1 class="h1" style="margin-bottom:12px;text-align:center;">You're all set!</h1>
+    <p class="body" style="text-align:center;max-width:280px;margin-bottom:36px;">Lorem ipsum dolor sit amet Lorem ipsum dolor sit amet Lorem ipsum dolor sit amet Lorem ipsum dolor sit amet</p>
+    <button class="btn btn-primary" onclick="go('s-explore')" style="max-width:342px;width:100%;">Get started</button>
+  </div>
+  <p class="caption" style="padding-bottom:12px;">Trial ends July 13, 2026 · Manage in Settings</p>
+  <div class="hi"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     13. LOGIN – Welcome back Chris
+================================================ -->
+<div class="screen hidden" id="s-login">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="padding:24px 24px 0;">
+    <!-- Face ID icon -->
+    <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-bottom:8px;">
+      <!-- Corner brackets -->
+      <path d="M4 14 L4 6 L12 6" stroke="#7C3AED" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M36 6 L44 6 L44 14" stroke="#7C3AED" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M44 34 L44 42 L36 42" stroke="#7C3AED" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 42 L4 42 L4 34" stroke="#7C3AED" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Eyes -->
+      <circle cx="18" cy="20" r="1.8" fill="#7C3AED"/>
+      <circle cx="30" cy="20" r="1.8" fill="#7C3AED"/>
+      <!-- Nose line -->
+      <path d="M24 22 L24 27" stroke="#7C3AED" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Smile -->
+      <path d="M18 32 Q24 37 30 32" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </svg>
+
+    <h1 class="h1" style="margin-bottom:22px;font-size:30px;">Welcome back Chris</h1>
+
+    <div class="input-wrap">
+      <span class="label">Password</span>
+      <div style="position:relative;">
+        <input class="input" type="password" placeholder="Enter your password" id="login-pw" oninput="checkLoginPw()">
+        <button style="position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text3);">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z" stroke="#9CA3AF" stroke-width="1.5"/><circle cx="10" cy="10" r="2.5" stroke="#9CA3AF" stroke-width="1.5"/><line x1="3" y1="3" x2="17" y2="17" stroke="#9CA3AF" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <button class="btn btn-primary off" id="login-btn" onclick="go('s-allset')" style="margin-bottom:14px;">Login</button>
+    <button class="btn-text" onclick="go('s-reset')">Forgot password?</button>
+
+    <div class="divider">
+      <div class="div-line"></div>
+      <span class="div-text">Or</span>
+      <div class="div-line"></div>
+    </div>
+
+    <button class="btn btn-outline" style="margin-bottom:10px;">
+      <svg width="18" height="14" viewBox="0 0 18 14" fill="none"><rect x="0" y="0" width="18" height="14" rx="2" stroke="#E5E7EB" stroke-width="1.5" fill="none"/><path d="M0 4 L9 8.5 L18 4" stroke="#9CA3AF" stroke-width="1.5"/></svg>
+      Use email o phone number
+    </button>
+    <button class="btn btn-outline" style="margin-bottom:10px;">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="8" stroke="#E5E7EB" stroke-width="1.5"/><text x="9" y="13" text-anchor="middle" font-size="10" fill="#6B7280">G</text></svg>
+      Continue with Google
+    </button>
+    <button class="btn btn-outline">
+      <svg width="16" height="18" viewBox="0 0 16 18" fill="none"><path d="M13.5 9.5C13.5 7 15 5.5 15 5.5C15 5.5 13.5 4 11.5 4C10 4 9 5 8 5C7 5 6 4 4.5 4C2.5 4 1 5.5 1 8C1 12 4 17 6 17C7 17 7.5 16 8 16C8.5 16 9 17 10 17C12 17 13.5 13 13.5 9.5Z" stroke="#9CA3AF" stroke-width="1.3" fill="none"/><path d="M10 1C10 1 11.5 2 11.5 4" stroke="#9CA3AF" stroke-width="1.3" stroke-linecap="round"/></svg>
+      Sign in with Apple
+    </button>
+  </div>
+  <div class="hi" style="margin-top:auto;"><div class="hi-bar"></div></div>
+</div>
+
+<!-- ================================================
+     14. RESET PASSWORD
+================================================ -->
+<div class="screen hidden" id="s-reset">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()">
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5 L1.5 8 L8.5 14.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      &nbsp;Reset password
+    </button>
+  </div>
+  <div class="scroll-body" style="padding:0 24px;">
+    <h1 class="h1" style="margin-bottom:10px;">Reset password</h1>
+    <p class="body" style="margin-bottom:24px;">To set a new password we first need to send you a verification code. Please select how you would like to receive it.</p>
+
+    <div class="reset-opt" id="reset-sms" onclick="selectReset('sms')">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="1" y="3" width="18" height="14" rx="2" stroke="#374151" stroke-width="1.5"/><path d="M1 7 L10 12 L19 7" stroke="#374151" stroke-width="1.5"/></svg>
+      <div class="reset-opt-info">
+        <div class="reset-opt-type">SMS</div>
+        <div class="reset-opt-val">+1 ••• ••• 237</div>
+      </div>
+      <div class="radio" id="r-sms"></div>
+    </div>
+
+    <div class="reset-opt" id="reset-email" onclick="selectReset('email')">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="1" y="3" width="18" height="14" rx="2" stroke="#374151" stroke-width="1.5"/><path d="M1 7 L10 12 L19 7" stroke="#374151" stroke-width="1.5"/></svg>
+      <div class="reset-opt-info">
+        <div class="reset-opt-type">Email</div>
+        <div class="reset-opt-val">c••••34@gmail.com</div>
+      </div>
+      <div class="radio" id="r-email"></div>
+    </div>
+
+    <button class="btn btn-primary off" id="reset-send-btn" onclick="goBack()" style="margin-top:4px;">Send code</button>
+  </div>
+  <!-- Fake keyboard -->
+  <div class="keyboard" style="margin-top:auto;">
+    <div class="kb-bar">
+      <div class="kb-arrows"><div class="kb-arr">▲</div><div class="kb-arr">▼</div></div>
+      <span class="kb-done">Done</span>
+    </div>
+    <div class="kb-row">
+      <div class="k">1</div><div class="k">2</div><div class="k">3</div>
+      <div class="k">4</div><div class="k">5</div><div class="k">6</div>
+      <div class="k">7</div><div class="k">8</div><div class="k">9</div>
+      <div class="k">0</div>
+    </div>
+    <div class="kb-row">
+      <div class="k">q</div><div class="k">w</div><div class="k">e</div>
+      <div class="k">r</div><div class="k">t</div><div class="k">y</div>
+      <div class="k">u</div><div class="k">i</div><div class="k">o</div>
+      <div class="k">p</div>
+    </div>
+    <div class="kb-row">
+      <div class="k">a</div><div class="k">s</div><div class="k">d</div>
+      <div class="k">f</div><div class="k">g</div><div class="k">h</div>
+      <div class="k">j</div><div class="k">k</div><div class="k">l</div>
+    </div>
+    <div class="kb-row">
+      <div class="k sp wide">⇧</div>
+      <div class="k">z</div><div class="k">x</div><div class="k">c</div>
+      <div class="k">v</div><div class="k">b</div><div class="k">n</div>
+      <div class="k">m</div>
+      <div class="k sp wide">⌫</div>
+    </div>
+    <div class="kb-row">
+      <div class="k sp wide">123</div>
+      <div class="k vwide">space</div>
+      <div class="k sp wide">return</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ================================================
+     15. EXPLORE – Main feed
+================================================ -->
+<div class="screen hidden" id="s-explore" style="background:#FAFAFA;">
+  <div class="sb" style="background:white;"><span>9:41</span><div class="sb-right"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="5" width="3" height="6" rx=".8" fill="#111827"/><rect x="4.7" y="3.3" width="3" height="7.7" rx=".8" fill="#111827"/><rect x="9.4" y="1.5" width="3" height="9.5" rx=".8" fill="#111827"/><rect x="14.1" y="0" width="3" height="11" rx=".8" fill="#111827"/></svg><svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.8C10.5 2.8 12.7 3.8 14.3 5.4L15.6 4.1C13.7 2.1 11 1 8 1s-5.7 1.1-7.6 3.1l1.3 1.3C3.3 3.8 5.5 2.8 8 2.8zm0 2.8c1.7 0 3.2.7 4.3 1.8l1.3-1.3C12.1 4.6 10.2 3.8 8 3.8S3.9 4.6 2.4 6.1l1.3 1.3C4.8 6.3 6.3 5.6 8 5.6zm0 2.8c.8 0 1.6.3 2.1.9L8 11.5 5.9 9.3c.5-.6 1.3-.9 2.1-.9z" fill="#111827"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".75" y=".75" width="20.5" height="10.5" rx="2.25" stroke="#111827" stroke-width="1.5" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.5" fill="#111827"/><path d="M22.5 4v4a1.8 1.8 0 000-4z" fill="#111827"/></svg></div></div>
+
+  <!-- App header -->
+  <div style="background:white;padding:6px 16px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);">
+    <div>
+      <span style="font-size:22px;font-weight:800;color:var(--text);">Meros</span>
+      <div style="display:flex;align-items:center;gap:4px;margin-top:1px;">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1C4.3 1 3 2.4 3 4c0 2.4 3 7 3 7s3-4.6 3-7c0-1.6-1.3-3-3-3zm0 4a1 1 0 110-2 1 1 0 010 2z" fill="#6B7280"/></svg>
+        <span style="font-size:13px;color:var(--text3);font-weight:500;">Rome, Italy</span>
+        <svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="#6B7280" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;align-items:center;">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="6" stroke="#111827" stroke-width="1.8"/><path d="M13.5 13.5L17 17" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2a5 5 0 015 5c0 3.5 1 5 1 5H4s1-1.5 1-5a5 5 0 015-5zm-1.5 13h3a1.5 1.5 0 01-3 0z" stroke="#111827" stroke-width="1.6"/></svg>
+    </div>
+  </div>
+
+  <div class="scroll-body" style="background:#FAFAFA;">
+    <!-- Trial banner -->
+    <div style="height:10px;"></div>
+    <div class="trial-banner">
+      <span>🏆</span>
+      <span>4 days left in your free trial</span>
+      <span class="trial-upgrade">Upgrade</span>
+    </div>
+
+    <!-- Stories -->
+    <div class="story-row">
+      <div class="story-item"><div class="story-av" style="background:linear-gradient(135deg,#f093fb,#f5576c);"></div><span class="story-name">Claire</span></div>
+      <div class="story-item"><div class="story-av" style="background:linear-gradient(135deg,#4facfe,#00f2fe);"></div><span class="story-name">Taprani</span></div>
+      <div class="story-item"><div class="story-av" style="background:linear-gradient(135deg,#43e97b,#38f9d7);"></div><span class="story-name">Cajun</span></div>
+      <div class="story-item"><div class="story-av" style="background:linear-gradient(135deg,#fa709a,#fee140);"></div><span class="story-name">Kyota</span></div>
+      <div class="story-item"><div class="story-av" style="background:linear-gradient(135deg,#a18cd1,#fbc2eb);"></div><span class="story-name">NOLA</span></div>
+    </div>
+
+    <!-- Filter tabs -->
+    <div class="filter-tabs">
+      <div class="filter-tab active">All</div>
+      <div class="filter-tab">Public lists</div>
+      <div class="filter-tab">Premium lists</div>
+      <div class="filter-tab">Experiences</div>
+    </div>
+
+    <!-- Section: Near you -->
+    <div class="section-hdr">Near you</div>
+
+    <!-- Post 1 -->
+    <div class="post-card">
+      <div class="post-header">
+        <div class="post-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2);"></div>
+        <span class="post-username">@sarahmitchell</span>
+        <button class="post-follow">+ Follow</button>
+      </div>
+      <div class="post-img" onclick="go('s-list-detail')" style="cursor:pointer;">
+        <div style="width:100%;height:100%;background:linear-gradient(160deg,#74b9d1,#2d6e8a,#1a4a6b);display:flex;align-items:flex-end;padding:12px;">
+          <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.4) 0%,transparent 60%);"></div>
+        </div>
+        <div class="post-img-badge">Recently updated · 15 items</div>
+      </div>
+      <div class="post-title" onclick="go('s-list-detail')" style="cursor:pointer;">5 Days in Amalfi Coast · Italy</div>
+      <div class="post-desc">Crystal clear waters, lemon groves, and the most incredible pasta I've ever had. A dream trip from a...</div>
+      <div class="post-footer">
+        <div class="mini-avatars">
+          <div class="mini-av" style="background:#f093fb;"></div>
+          <div class="mini-av" style="background:#4facfe;"></div>
+          <div class="mini-av" style="background:#43e97b;"></div>
+        </div>
+        <span class="post-following-count">135 following this list</span>
+        <div class="post-actions">
+          <button class="post-action">♡</button>
+          <button class="post-action">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M16 9l-5-5v3C5 7.5 3 10 3 15c1.5-2 3.5-3 8-3v3l5-5z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round" fill="none"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Post 2 -->
+    <div class="post-card">
+      <div class="post-header">
+        <div class="post-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2);"></div>
+        <span class="post-username">@sarahmitchell</span>
+        <button class="post-follow">+ Follow</button>
+      </div>
+      <div class="post-img" onclick="go('s-list-detail')" style="cursor:pointer;">
+        <div style="width:100%;height:100%;background:linear-gradient(160deg,#89c4d4,#3a8fb5,#1c5f80);"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.3) 0%,transparent 60%);"></div>
+        <div class="post-img-badge">5 days ago · 15 items</div>
+      </div>
+      <div class="post-title">5 Days in Amalfi Coast</div>
+      <div class="post-desc">Crystal clear waters, lemon groves, and the most incredible pasta I've ever had. A dream trip from a...</div>
+      <div class="post-footer">
+        <div class="mini-avatars">
+          <div class="mini-av" style="background:#fa709a;"></div>
+          <div class="mini-av" style="background:#fee140;"></div>
+          <div class="mini-av" style="background:#a18cd1;"></div>
+        </div>
+        <span class="post-following-count">135 following this list</span>
+        <div class="post-actions">
+          <button class="post-action liked">♥</button>
+          <button class="post-action"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M16 9l-5-5v3C5 7.5 3 10 3 15c1.5-2 3.5-3 8-3v3l5-5z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round" fill="none"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Post 3 – locked -->
+    <div class="post-card">
+      <div class="post-header">
+        <div class="post-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2);"></div>
+        <span class="post-username">@sarahmitchell</span>
+        <button class="post-follow">+ Follow</button>
+      </div>
+      <div class="post-img">
+        <div style="width:100%;height:100%;background:linear-gradient(160deg,#6db3c8,#2c6e8a);filter:blur(2px);"></div>
+        <div class="post-lock-overlay">
+          <button class="unlock-btn">🔒 Unlock for $5</button>
+        </div>
+        <div class="post-img-badge">5 days ago · 15 items</div>
+      </div>
+      <div class="post-title">5 Days in Amalfi Coast · Italy</div>
+      <div class="post-footer">
+        <div class="mini-avatars">
+          <div class="mini-av" style="background:#f093fb;"></div>
+          <div class="mini-av" style="background:#4facfe;"></div>
+        </div>
+        <span class="post-following-count">135 following this list</span>
+        <div class="post-actions">
+          <button class="post-action">♡</button>
+          <button class="post-action"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M16 9l-5-5v3C5 7.5 3 10 3 15c1.5-2 3.5-3 8-3v3l5-5z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round" fill="none"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Post 4 – Restaurants in Genova (photo grid) -->
+    <div class="post-card">
+      <div class="post-header">
+        <div class="post-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2);"></div>
+        <span class="post-username">@sarahmitchell</span>
+        <span style="font-size:13px;color:var(--text3);">Following</span>
+      </div>
+      <div class="post-title" style="margin-bottom:3px;">Restaurants in Genova</div>
+      <div style="font-size:13px;color:var(--text3);margin-bottom:10px;">9 restaurants · Updated July 3 2026</div>
+      <div class="photo-grid">
+        <div class="photo-thumb" style="background:linear-gradient(135deg,#ffecd2,#fcb69f);border-radius:10px 0 0 10px;"></div>
+        <div class="photo-thumb" style="background:linear-gradient(135deg,#a1c4fd,#c2e9fb);"></div>
+        <div class="photo-thumb" style="background:linear-gradient(135deg,#d4fc79,#96e6a1);border-radius:0 10px 10px 0;"></div>
+      </div>
+      <div class="post-footer">
+        <div class="mini-avatars">
+          <div class="mini-av" style="background:#f093fb;"></div>
+          <div class="mini-av" style="background:#4facfe;"></div>
+          <div class="mini-av" style="background:#43e97b;"></div>
+        </div>
+        <span class="post-following-count">135 following this list</span>
+        <div class="post-actions">
+          <button class="post-action">♡</button>
+          <button class="post-action"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M16 9l-5-5v3C5 7.5 3 10 3 15c1.5-2 3.5-3 8-3v3l5-5z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round" fill="none"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Suggested for you -->
+    <div class="section-hdr" style="margin-top:4px;">Suggested for you</div>
+    <div class="suggested-row">
+      <div class="suggested-card" onclick="go('s-user-profile')" style="cursor:pointer;">
+        <div class="sug-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2);"></div>
+        <div class="sug-name">@user name</div>
+        <div class="sug-tag">Adventure · Fun</div>
+        <button class="btn btn-primary" style="height:36px;font-size:13px;border-radius:10px;">+ Follow</button>
+      </div>
+      <div class="suggested-card" onclick="go('s-user-profile')" style="cursor:pointer;">
+        <div class="sug-avatar" style="background:linear-gradient(135deg,#f093fb,#f5576c);"></div>
+        <div class="sug-name">@user name</div>
+        <div class="sug-tag">Adventure · Fun</div>
+        <button class="btn btn-primary" style="height:36px;font-size:13px;border-radius:10px;">+ Follow</button>
+      </div>
+    </div>
+
+    <!-- AI bubble -->
+    <div style="margin:0 16px 80px;background:var(--purple-bg);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;">
+      <div style="width:32px;height:32px;border-radius:50%;background:var(--purple);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span style="color:white;font-size:14px;font-weight:700;">AI</span>
+      </div>
+      <span style="font-size:13px;color:var(--text2);line-height:1.4;">Hi, I'm Meros. Let me help you creating your first list!</span>
+    </div>
+  </div>
+
+  <!-- Concierge FAB -->
+  <button class="concierge-fab" title="Meros AI Concierge" onclick="openConcierge()">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+      <path d="M12 2 L13.2 6.8 L18 8 L13.2 9.2 L12 14 L10.8 9.2 L6 8 L10.8 6.8 Z" fill="white" opacity=".95"/>
+      <path d="M18 14 L18.8 16.8 L21.6 17.6 L18.8 18.4 L18 21.2 L17.2 18.4 L14.4 17.6 L17.2 16.8 Z" fill="white" opacity=".75"/>
+      <path d="M5 15 L5.5 16.8 L7.3 17.3 L5.5 17.8 L5 19.6 L4.5 17.8 L2.7 17.3 L4.5 16.8 Z" fill="white" opacity=".6"/>
+    </svg>
+  </button>
+
+  <!-- ===== AI CONCIERGE BOTTOM SHEET ===== -->
+  <div class="cs-overlay" id="cs-overlay" onclick="closeConcierge()"></div>
+  <div class="cs-sheet" id="cs-sheet">
+    <div class="cs-handle"></div>
+
+    <!-- Header -->
+    <div class="cs-header">
+      <div class="cs-logo">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <circle cx="11" cy="11" r="9" stroke="#7C3AED" stroke-width="1.5"/>
+          <circle cx="11" cy="11" r="3" stroke="#7C3AED" stroke-width="1.5"/>
+          <line x1="11" y1="2" x2="11" y2="4" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="11" y1="18" x2="11" y2="20" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="2" y1="11" x2="4" y2="11" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="18" y1="11" x2="20" y2="11" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="4.1" y1="4.1" x2="5.5" y2="5.5" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="16.5" y1="16.5" x2="17.9" y2="17.9" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="17.9" y1="4.1" x2="16.5" y2="5.5" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="5.5" y1="16.5" x2="4.1" y2="17.9" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="cs-header-text">
+        <div class="cs-title">Meros AI <div class="cs-online-dot"></div></div>
+        <div class="cs-subtitle">Your travel planning agent</div>
+      </div>
+      <button class="cs-close" onclick="closeConcierge()">✕</button>
+    </div>
+
+    <!-- Messages area -->
+    <div class="cs-messages" id="cs-messages">
+      <!-- Welcome state (shown by default) -->
+      <div id="cs-welcome">
+        <div class="cs-welcome-hero">
+          <div class="cs-hero-icon">
+            <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+              <path d="M15 2 L16.5 8.5 L23 10 L16.5 11.5 L15 18 L13.5 11.5 L7 10 L13.5 8.5 Z" fill="white"/>
+              <path d="M22 18 L22.9 21.1 L26 22 L22.9 22.9 L22 26 L21.1 22.9 L18 22 L21.1 21.1 Z" fill="white" opacity=".8"/>
+              <path d="M7 19 L7.6 21.2 L9.8 21.8 L7.6 22.4 L7 24.6 L6.4 22.4 L4.2 21.8 L6.4 21.2 Z" fill="white" opacity=".65"/>
+            </svg>
+          </div>
+          <div class="cs-welcome-title">Hi Claire!<br>How can I help you today?</div>
+        </div>
+        <div class="cs-quick-actions">
+          <button class="cs-chip-action" onclick="startChat('create')">
+            <span class="cs-chip-icon">+</span> Create a trip list
+          </button>
+          <button class="cs-chip-action" onclick="startChat('nearby')">
+            <span class="cs-chip-icon">
+              <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="6.5" cy="6.5" r="5" stroke="#374151" stroke-width="1.4"/><path d="M10 10 L13.5 13.5" stroke="#374151" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </span> Find places to visit nearby
+          </button>
+          <button class="cs-chip-action" onclick="startChat('ranked')">
+            <span class="cs-chip-icon">☆</span> Find the best ranked lists in Rome, Italy
+          </button>
+        </div>
+      </div>
+      <!-- Dynamic chat messages injected here -->
+    </div>
+
+    <!-- Upsell banner (pinned, hidden until result state) -->
+    <div class="cs-upsell" id="cs-upsell">
+      <div class="cs-upsell-text">
+        <strong>You've reached your free limit.</strong>
+        Continue planning with Premium.
+      </div>
+      <button class="cs-premium-btn">Go Premium</button>
+    </div>
+
+    <!-- Input bar -->
+    <div class="cs-input-bar" id="cs-input-bar">
+      <input class="cs-input" id="cs-input" type="text" placeholder="Ask me anything…" oninput="updateCsSendBtn()" onkeydown="if(event.key==='Enter')sendMsg()"/>
+      <button class="cs-send dim" id="cs-send-btn" onclick="sendMsg()">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <path d="M16 9 L2 3 L5 9 L2 15 Z" fill="white"/>
+          <path d="M5 9 H16" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom tab bar -->
+  <div class="tab-bar">
+    <div class="tab-item active">
+      <div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#7C3AED" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#7C3AED" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+      <span>Explore</span>
+    </div>
+    <div class="tab-item" onclick="go('s-my-lists')">
+      <div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+      <span>My lists</span>
+    </div>
+    <div class="tab-item" onclick="go('s-bookings')">
+      <div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+      <span>Booking</span>
+    </div>
+    <div class="tab-item">
+      <div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" stroke-linejoin="round" fill="none"/></svg></div>
+      <span>Wishlist</span>
+    </div>
+    <div class="tab-item" onclick="go('s-profile')">
+      <div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#9CA3AF" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+      <span>Profile</span>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================
+     16. USER PROFILE – Sarah Mitchell
+================================================ -->
+<div class="screen hidden" id="s-user-profile">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5 L1.5 8 L8.5 14.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp;Back</button>
+    <div style="margin-left:auto;display:flex;gap:16px;">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="6" stroke="#111827" stroke-width="1.8"/><path d="M13.5 13.5L17 17" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="4" cy="10" r="1.5" fill="#111827"/><circle cx="10" cy="10" r="1.5" fill="#111827"/><circle cx="16" cy="10" r="1.5" fill="#111827"/></svg>
+    </div>
+  </div>
+  <div class="scroll-body">
+    <!-- Avatar + name -->
+    <div class="profile-avatar-wrap">
+      <div class="up-avatar" style="background:linear-gradient(135deg,#f7797d,#FBD786,#C6FFDD);"></div>
+      <div>
+        <div class="up-name">Sarah Mitchell</div>
+        <div class="up-handle">@sarahmitchell</div>
+      </div>
+    </div>
+    <p class="up-bio">Travel addict. Always looking for hidden gems and local food spots. Based in NYC 🌎</p>
+    <div class="up-following-row">
+      <div class="mini-avatars">
+        <div class="mini-av" style="background:#f093fb;width:26px;height:26px;border-radius:50%;"></div>
+        <div class="mini-av" style="background:#4facfe;width:26px;height:26px;border-radius:50%;"></div>
+        <div class="mini-av" style="background:#43e97b;width:26px;height:26px;border-radius:50%;"></div>
+        <div class="mini-av" style="background:#fa709a;width:26px;height:26px;border-radius:50%;"></div>
+      </div>
+      <span style="font-size:13px;color:var(--text3);margin-left:10px;">135 following this list</span>
+    </div>
+
+    <!-- Stats -->
+    <div class="up-stats">
+      <div class="up-stat"><div class="up-stat-val">1.2K</div><div class="up-stat-lbl">Followers</div></div>
+      <div class="up-stat"><div class="up-stat-val">348</div><div class="up-stat-lbl">Following</div></div>
+      <div class="up-stat"><div class="up-stat-val">24</div><div class="up-stat-lbl">Lists</div></div>
+    </div>
+
+    <!-- Follow button -->
+    <div style="padding:14px 16px;">
+      <button class="btn btn-primary">+ Follow</button>
+    </div>
+
+    <!-- Interests -->
+    <div style="padding:0 16px 14px;">
+      <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:10px;">Interests</div>
+      <div class="tags" style="gap:8px;">
+        <div class="tag">🏔️ Outdoor</div>
+        <div class="tag">🍴 Food &amp; Drinks</div>
+        <div class="tag">🎉 Events</div>
+        <div class="tag">💆 Wellness</div>
+        <div class="tag">🏛 Museums <span class="tag-plus">+</span></div>
+      </div>
+    </div>
+
+    <!-- Lists grid -->
+    <div style="padding:0 16px 10px;">
+      <div style="font-size:16px;font-weight:700;color:var(--text);">Lists <span style="color:var(--text3);font-weight:400;">(24)</span></div>
+    </div>
+    <div class="lists-grid">
+      <div class="list-tile" onclick="go('s-list-detail')">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#74b9d1,#2d6e8a);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">5 Days in Amalfi… • Italy</div><div class="list-tile-count">10 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#7ab648,#2a6e2a);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">7 Days in Bali… • Indonesia</div><div class="list-tile-count">12 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#c3e0f5,#5bafd6);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">14 Days in Ne… • Australia</div><div class="list-tile-count">20 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#e8b89a,#c0783c);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">3 Days in Tokyo… • Japan</div><div class="list-tile-count">15 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#f7c6a0,#e87035);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">3 Days in Tokyo… • Japan</div><div class="list-tile-count">15 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#9ab8d8,#3a6895);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">3 Days in Tokyo… • Japan</div><div class="list-tile-count">15 items</div></div>
+      </div>
+    </div>
+    <div style="height:20px;"></div>
+  </div>
+  <div class="tab-bar">
+    <div class="tab-item" onclick="go('s-explore')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#9CA3AF" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"/></svg></div><span>Explore</span></div>
+    <div class="tab-item" onclick="go('s-my-lists')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>My lists</span></div>
+    <div class="tab-item" onclick="go('s-bookings')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Booking</span></div>
+    <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" fill="none"/></svg></div><span>Wishlist</span></div>
+    <div class="tab-item" onclick="go('s-profile')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#9CA3AF" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Profile</span></div>
+  </div>
+</div>
+
+<!-- ================================================
+     17. LIST DETAIL – Amalfi Coast
+================================================ -->
+<div class="screen hidden" id="s-list-detail">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5 L1.5 8 L8.5 14.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp;Amalfi Coast</button>
+    <div style="margin-left:auto;display:flex;gap:16px;">
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 19s-8-5-8-11a5.5 5.5 0 0111 0 5.5 5.5 0 0111 0c0 6-8 11-8 11z" stroke="#111827" stroke-width="1.7" fill="none"/></svg>
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M16 5l-8 4.5M16 17l-8-4.5" stroke="#111827" stroke-width="1.7" stroke-linecap="round"/><circle cx="16" cy="5" r="2.5" stroke="#111827" stroke-width="1.5"/><circle cx="16" cy="17" r="2.5" stroke="#111827" stroke-width="1.5"/><circle cx="6" cy="11" r="2.5" stroke="#111827" stroke-width="1.5"/></svg>
+    </div>
+  </div>
+  <div class="scroll-body">
+    <!-- Hero -->
+    <div class="ld-hero">
+      <div style="width:100%;height:100%;background:linear-gradient(160deg,#74b9d1 0%,#2d6e8a 40%,#1a4a6b 100%);"></div>
+      <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.55) 0%,transparent 50%);display:flex;align-items:flex-end;padding:16px;">
+        <div>
+          <div class="ld-hero-title">5 Days in Amalfi Coast</div>
+          <div class="ld-hero-sub">📍 Italy • 5 days • 32 activities</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Author -->
+    <div class="ld-author" onclick="go('s-user-profile')" style="cursor:pointer;">
+      <div class="ld-author-av" style="background:linear-gradient(135deg,#f7797d,#FBD786,#C6FFDD);"></div>
+      <div>
+        <div class="ld-author-name">Sarah Mitchell</div>
+        <div class="ld-author-date">3 weeks ago</div>
+      </div>
+    </div>
+
+    <p class="ld-desc">A curated itinerary through the stunning Amalfi Coast. From hidden beaches to family-run trattorias, this list covers it all.</p>
+
+    <!-- Meta -->
+    <div class="ld-meta">
+      <div class="mini-avatars" style="margin-right:-4px;">
+        <div class="mini-av" style="background:#f093fb;"></div>
+        <div class="mini-av" style="background:#4facfe;"></div>
+      </div>
+      <span>1.2k saves</span>
+      <span>⭐ 4.8 rating</span>
+    </div>
+
+    <!-- Map view button -->
+    <button class="ld-map-btn">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><polygon points="2,4 7,2 11,4 16,2 16,14 11,16 7,14 2,16" stroke="#374151" stroke-width="1.5" stroke-linejoin="round" fill="none"/><line x1="7" y1="2" x2="7" y2="14" stroke="#374151" stroke-width="1.2"/><line x1="11" y1="4" x2="11" y2="16" stroke="#374151" stroke-width="1.2"/></svg>
+      Map View
+    </button>
+
+    <!-- Day tabs -->
+    <div class="day-tabs">
+      <div class="day-tab active">Day 1 ✓</div>
+      <div class="day-tab">Day 2</div>
+      <div class="day-tab">Day 3</div>
+      <div class="day-tab">Day 4</div>
+      <div class="day-tab">Day 5</div>
+    </div>
+
+    <!-- Restaurants -->
+    <div class="ld-section-hdr">Restaurants</div>
+    <div class="ld-item">
+      <div class="ld-item-icon">🍴</div>
+      <div style="flex:1;"><div class="ld-item-name">L&amp;B Spumoni Gardens</div><div class="ld-item-sub">Gravesend, Brooklyn</div></div>
+      <div class="near-badge">Near you</div>
+    </div>
+    <div class="ld-item">
+      <div class="ld-item-icon">🍴</div>
+      <div style="flex:1;"><div class="ld-item-name">Di Fara Pizza</div><div class="ld-item-sub">Midwood, Brooklyn</div></div>
+      <div class="near-badge">Near you</div>
+    </div>
+    <div class="ld-item">
+      <div class="ld-item-icon">🍴</div>
+      <div style="flex:1;"><div class="ld-item-name">The Finch</div><div class="ld-item-sub">Clinton Hill, Brooklyn</div></div>
+    </div>
+
+    <!-- Museums -->
+    <div class="ld-section-hdr" style="margin-top:10px;">Museums</div>
+    <div class="ld-item">
+      <div class="ld-item-icon">🏛</div>
+      <div style="flex:1;"><div class="ld-item-name">Brooklyn Museum</div><div class="ld-item-sub">Prospect Park, Brooklyn</div></div>
+      <div class="near-badge">Near you</div>
+    </div>
+    <div class="ld-item">
+      <div class="ld-item-icon">🏛</div>
+      <div style="flex:1;"><div class="ld-item-name">New York Transit Museum</div><div class="ld-item-sub">Downtown Brooklyn</div></div>
+    </div>
+
+    <!-- Places to Visit -->
+    <div class="ld-section-hdr" style="margin-top:10px;">Places to Visit</div>
+    <div class="ld-item">
+      <div class="ld-item-icon">📍</div>
+      <div style="flex:1;"><div class="ld-item-name">Brooklyn Bridge Park</div><div class="ld-item-sub">Brooklyn Heights</div></div>
+      <div class="near-badge">Near you</div>
+    </div>
+    <div class="ld-item">
+      <div class="ld-item-icon">📍</div>
+      <div style="flex:1;"><div class="ld-item-name">DUMBO Arts District</div><div class="ld-item-sub">Brooklyn, NY</div></div>
+    </div>
+    <div style="height:20px;"></div>
+  </div>
+  <div class="tab-bar">
+    <div class="tab-item" onclick="go('s-explore')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#9CA3AF" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"/></svg></div><span>Explore</span></div>
+    <div class="tab-item" onclick="go('s-my-lists')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>My lists</span></div>
+    <div class="tab-item" onclick="go('s-bookings')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Booking</span></div>
+    <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" fill="none"/></svg></div><span>Wishlist</span></div>
+    <div class="tab-item" onclick="go('s-profile')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#9CA3AF" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Profile</span></div>
+  </div>
+</div>
+
+<!-- ================================================
+     18. YOUR TRIPS (empty state)
+================================================ -->
+<div class="screen hidden" id="s-your-trips">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="padding:4px 20px 0;display:flex;justify-content:space-between;align-items:center;">
+    <h1 style="font-size:26px;font-weight:800;color:var(--text);">Your Trips</h1>
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 4v14M4 11h14" stroke="#111827" stroke-width="2" stroke-linecap="round"/></svg>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;">
+    <div style="width:70px;height:70px;border-radius:50%;background:var(--bg3);"></div>
+    <h2 style="font-size:20px;font-weight:700;color:var(--text);text-align:center;">You don't have any trips yet</h2>
+    <p class="body" style="text-align:center;">Create your first trip and start organizing everything in one place.</p>
+    <button class="btn btn-dark" style="max-width:280px;" onclick="go('s-create-1')">Create list</button>
+  </div>
+  <div class="tab-bar">
+    <div class="tab-item" onclick="go('s-explore')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#9CA3AF" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"/></svg></div><span>Explore</span></div>
+    <div class="tab-item active"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#7C3AED" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#7C3AED" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>My lists</span></div>
+    <div class="tab-item" onclick="go('s-bookings')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Booking</span></div>
+    <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" fill="none"/></svg></div><span>Wishlist</span></div>
+    <div class="tab-item" onclick="go('s-profile')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#9CA3AF" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Profile</span></div>
+  </div>
+</div>
+
+
+<!-- ================================================
+     MY LISTS — Empty state
+================================================ -->
+<div class="screen hidden" id="s-my-lists" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="5" width="3" height="6" rx=".8" fill="#111827"/><rect x="4.7" y="3.3" width="3" height="7.7" rx=".8" fill="#111827"/><rect x="9.4" y="1.5" width="3" height="9.5" rx=".8" fill="#111827"/><rect x="14.1" y="0" width="3" height="11" rx=".8" fill="#111827"/></svg><svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.8C10.5 2.8 12.7 3.8 14.3 5.4L15.6 4.1C13.7 2.1 11 1 8 1s-5.7 1.1-7.6 3.1l1.3 1.3C3.3 3.8 5.5 2.8 8 2.8zm0 2.8c1.7 0 3.2.7 4.3 1.8l1.3-1.3C12.1 4.6 10.2 3.8 8 3.8S3.9 4.6 2.4 6.1l1.3 1.3C4.8 6.3 6.3 5.6 8 5.6zm0 2.8c.8 0 1.6.3 2.1.9L8 11.5 5.9 9.3c.5-.6 1.3-.9 2.1-.9z" fill="#111827"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".75" y=".75" width="20.5" height="10.5" rx="2.25" stroke="#111827" stroke-width="1.5" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.5" fill="#111827"/><path d="M22.5 4v4a1.8 1.8 0 000-4z" fill="#111827"/></svg></div></div>
+
+  <!-- Header -->
+  <div style="padding:6px 16px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+    <h1 style="font-size:26px;font-weight:800;color:var(--text);">My lists</h1>
+    <div style="display:flex;gap:16px;align-items:center;">
+      <button onclick="go('s-create-1')" style="background:none;border:none;cursor:pointer;padding:2px;">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 4v14M4 11h14" stroke="#111827" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 2a5 5 0 015 5c0 3.5 1 5 1 5H5s1-1.5 1-5a5 5 0 015-5zm-1.5 13h3a1.5 1.5 0 01-3 0z" stroke="#111827" stroke-width="1.6"/></svg>
+    </div>
+  </div>
+
+  <!-- Active / Past toggle -->
+  <div class="seg-ctrl">
+    <div class="seg-tab active" id="ml-tab-active" onclick="mlSwitchTab('active')">Active</div>
+    <div class="seg-tab" id="ml-tab-past" onclick="mlSwitchTab('past')">Past</div>
+  </div>
+
+  <!-- Active: empty state -->
+  <div id="ml-active-empty" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:12px;">
+    <div style="width:64px;height:64px;border-radius:50%;background:#F3F4F6;display:flex;align-items:center;justify-content:center;font-size:28px;">✈️</div>
+    <h2 style="font-size:20px;font-weight:700;color:var(--text);text-align:center;">You don't have any list yet</h2>
+    <p class="body" style="text-align:center;max-width:260px;">Create your first trip and start organizing everything in one place.</p>
+  </div>
+
+  <!-- Past: empty state (hidden) -->
+  <div id="ml-past-empty" style="flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:12px;">
+    <div style="width:64px;height:64px;border-radius:50%;background:#F3F4F6;display:flex;align-items:center;justify-content:center;font-size:28px;">⛱️</div>
+    <h2 style="font-size:20px;font-weight:700;color:var(--text);text-align:center;">You don't have past lists</h2>
+    <p class="body" style="text-align:center;max-width:260px;">Create your first trip and start organizing everything in one place.</p>
+  </div>
+
+  <!-- Create new list CTA -->
+  <div id="ml-cta-bar" style="padding:12px 16px 14px;flex-shrink:0;">
+    <button class="btn btn-primary" style="font-size:15px;font-weight:700;" onclick="go('s-create-1')">+ &nbsp;Create new list</button>
+  </div>
+
+  <!-- FAB -->
+  <button class="concierge-fab" onclick="go('s-explore');setTimeout(openConcierge,400)" style="bottom:80px;">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2 L13.2 6.8 L18 8 L13.2 9.2 L12 14 L10.8 9.2 L6 8 L10.8 6.8 Z" fill="white" opacity=".95"/><path d="M18 14 L18.8 16.8 L21.6 17.6 L18.8 18.4 L18 21.2 L17.2 18.4 L14.4 17.6 L17.2 16.8 Z" fill="white" opacity=".75"/><path d="M5 15 L5.5 16.8 L7.3 17.3 L5.5 17.8 L5 19.6 L4.5 17.8 L2.7 17.3 L4.5 16.8 Z" fill="white" opacity=".6"/></svg>
+  </button>
+
+  <!-- Tab bar -->
+  <div class="tab-bar">
+    <div class="tab-item" onclick="go('s-explore')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#9CA3AF" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"/></svg></div><span>Explore</span></div>
+    <div class="tab-item active"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#7C3AED" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#7C3AED" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>My lists</span></div>
+    <div class="tab-item" onclick="go('s-bookings')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Booking</span></div>
+    <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" fill="none"/></svg></div><span>Wishlist</span></div>
+    <div class="tab-item" onclick="go('s-profile')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#9CA3AF" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Profile</span></div>
+  </div>
+</div>
+
+<!-- ================================================
+     MY LISTS — With content (1 list → Brooklyn)
+================================================ -->
+<div class="screen hidden" id="s-my-lists-filled" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div style="padding:6px 16px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+    <h1 style="font-size:26px;font-weight:800;color:var(--text);">My lists</h1>
+    <div style="display:flex;gap:16px;align-items:center;">
+      <button onclick="go('s-create-1')" style="background:none;border:none;cursor:pointer;"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 4v14M4 11h14" stroke="#111827" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 2a5 5 0 015 5c0 3.5 1 5 1 5H5s1-1.5 1-5a5 5 0 015-5zm-1.5 13h3a1.5 1.5 0 01-3 0z" stroke="#111827" stroke-width="1.6"/></svg>
+    </div>
+  </div>
+  <div class="seg-ctrl">
+    <div class="seg-tab active">Active</div>
+    <div class="seg-tab">Past</div>
+  </div>
+  <!-- Filter tabs -->
+  <div class="filter-tabs" style="margin-bottom:12px;">
+    <div class="filter-tab active">All</div>
+    <div class="filter-tab">Public lists</div>
+    <div class="filter-tab">Premium lists</div>
+    <div class="filter-tab">Experiences</div>
+  </div>
+  <!-- Cards -->
+  <div class="scroll-body" style="flex:1;background:white;">
+    <div class="ml-grid">
+      <div class="ml-card" onclick="go('s-list-detail')">
+        <div class="ml-card-img" style="background:linear-gradient(160deg,#7a5c48,#3a1e10);">
+          <div class="ml-card-badge"><div class="ml-card-dot" style="background:#22C55E;"></div>3 items</div>
+        </div>
+        <div class="ml-card-info"><div class="ml-card-title">5 Days in Brooklyn • USA</div><div class="ml-card-count">3 items</div></div>
+      </div>
+      <div class="ml-card">
+        <div class="ml-card-img" style="background:linear-gradient(160deg,#6db8d4,#2a7a9a);">
+          <div class="ml-card-badge"><div class="ml-card-dot" style="background:#EF4444;"></div>No items</div>
+        </div>
+        <div class="ml-card-info"><div class="ml-card-title">Australia</div><div class="ml-card-count">0 items</div></div>
+      </div>
+    </div>
+    <!-- Upgrade banner -->
+    <div class="ml-upgrade">
+      <div class="ml-upgrade-left">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1L10 5.5H15L11 8.5L12.5 13.5L8 10.5L3.5 13.5L5 8.5L1 5.5H6Z" fill="#7C3AED"/></svg>
+        <span class="ml-upgrade-text">Upgrade to create more lists</span>
+      </div>
+      <button class="ml-upgrade-btn">Upgrade</button>
+    </div>
+    <div style="height:14px;"></div>
+  </div>
+  <!-- FAB -->
+  <button class="concierge-fab" onclick="go('s-explore');setTimeout(openConcierge,400)" style="bottom:80px;">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2 L13.2 6.8 L18 8 L13.2 9.2 L12 14 L10.8 9.2 L6 8 L10.8 6.8 Z" fill="white" opacity=".95"/></svg>
+  </button>
+  <div class="tab-bar">
+    <div class="tab-item" onclick="go('s-explore')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#9CA3AF" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"/></svg></div><span>Explore</span></div>
+    <div class="tab-item active"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#7C3AED" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#7C3AED" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>My lists</span></div>
+    <div class="tab-item" onclick="go('s-bookings')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Booking</span></div>
+    <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" fill="none"/></svg></div><span>Wishlist</span></div>
+    <div class="tab-item" onclick="go('s-profile')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#9CA3AF" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Profile</span></div>
+  </div>
+</div>
+
+<!-- ================================================
+     CREATE LIST — Step 1: Cover + Name
+================================================ -->
+<div class="screen hidden" id="s-create-1" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()">
+      <svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5L1.5 8l7 6.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp; Create a list
+    </button>
+    <span style="margin-left:auto;font-size:13px;color:var(--text3);font-weight:500;">Step 1 of 4</span>
+  </div>
+  <div class="scroll-body" style="flex:1;background:white;">
+    <!-- Progress bar -->
+    <div class="step-bar" style="margin-top:4px;">
+      <div class="step-seg done"></div><div class="step-seg"></div><div class="step-seg"></div><div class="step-seg"></div>
+    </div>
+    <div style="padding:0 16px 16px;">
+      <h2 style="font-size:24px;font-weight:800;color:var(--text);margin-bottom:6px;">Create a list</h2>
+      <p style="font-size:14px;color:var(--text3);">Add details to help others discover your list.</p>
+    </div>
+    <!-- Upload zone -->
+    <div class="upload-zone">
+      <div class="upload-plus">+</div>
+      <div class="upload-label">Upload a cover photo</div>
+      <div class="upload-hint">JPG, PNG up to 20MB</div>
+    </div>
+    <!-- List name -->
+    <div style="padding:0 16px 14px;">
+      <label style="font-size:14px;font-weight:600;color:var(--text);display:block;margin-bottom:8px;">List name</label>
+      <input id="cl-name" type="text" placeholder="Add your list a name" oninput="cl1Check()"
+        style="width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:12px;font-size:15px;color:var(--text);outline:none;font-family:inherit;box-sizing:border-box;">
+    </div>
+    <!-- Description -->
+    <div style="padding:0 16px 14px;">
+      <label style="font-size:14px;font-weight:600;color:var(--text);display:block;margin-bottom:8px;">Description</label>
+      <textarea placeholder="Add a short description"
+        style="width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:12px;font-size:15px;color:var(--text);outline:none;font-family:inherit;box-sizing:border-box;min-height:100px;resize:none;"></textarea>
+    </div>
+    <!-- Visibility -->
+    <div class="visibility-row">
+      <div class="visibility-label">Visibility &nbsp;<span>(This feature is available on Paid subscription)</span></div>
+      <div class="toggle-row">
+        <span class="toggle-row-label">Premium list</span>
+        <div class="tog" id="tog-premium" onclick="this.classList.toggle('on')" style="opacity:.5;pointer-events:none;"></div>
+      </div>
+    </div>
+    <div style="height:20px;"></div>
+  </div>
+  <!-- CTA -->
+  <div style="padding:12px 16px 20px;flex-shrink:0;border-top:1px solid #F9FAFB;">
+    <button id="cl1-btn" class="btn btn-primary off" onclick="if(!this.classList.contains('off'))go('s-create-2')">Continue</button>
+  </div>
+</div>
+
+<!-- ================================================
+     CREATE LIST — Step 2: Destination
+================================================ -->
+<div class="screen hidden" id="s-create-2" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5L1.5 8l7 6.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp; Create a list</button>
+    <span style="margin-left:auto;font-size:13px;color:var(--text3);font-weight:500;">Step 2 of 4</span>
+  </div>
+  <div style="padding:0 16px 16px;flex-shrink:0;">
+    <div class="step-bar" style="margin-top:4px;padding:0;">
+      <div class="step-seg done"></div><div class="step-seg done"></div><div class="step-seg"></div><div class="step-seg"></div>
+    </div>
+    <h2 style="font-size:24px;font-weight:800;color:var(--text);margin-bottom:6px;margin-top:18px;">Choose your destination</h2>
+    <p style="font-size:14px;color:var(--text3);">Pick the country you're planning to visit.</p>
+  </div>
+  <!-- Search -->
+  <div class="country-search-row">
+    <div style="width:18px;height:18px;border:2px solid #D1D5DB;border-radius:50%;flex-shrink:0;"></div>
+    <input class="country-search-input" type="text" placeholder="Search destinations" oninput="filterCountries(this.value)">
+  </div>
+  <!-- Country list -->
+  <div class="country-scroll" id="country-list">
+    <div class="country-row" onclick="selectCountry(this,'Australia')"><span class="country-flag">🇦🇺</span><span class="country-name">Australia</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Austria')"><span class="country-flag">🇦🇹</span><span class="country-name">Austria</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Brazil')"><span class="country-flag">🇧🇷</span><span class="country-name">Brazil</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Canada')"><span class="country-flag">🇨🇦</span><span class="country-name">Canada</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Colombia')"><span class="country-flag">🇨🇴</span><span class="country-name">Colombia</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Denmark')"><span class="country-flag">🇩🇰</span><span class="country-name">Denmark</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Egypt')"><span class="country-flag">🇪🇬</span><span class="country-name">Egypt</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'France')"><span class="country-flag">🇫🇷</span><span class="country-name">France</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Germany')"><span class="country-flag">🇩🇪</span><span class="country-name">Germany</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Greece')"><span class="country-flag">🇬🇷</span><span class="country-name">Greece</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'India')"><span class="country-flag">🇮🇳</span><span class="country-name">India</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Italy')"><span class="country-flag">🇮🇹</span><span class="country-name">Italy</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Japan')"><span class="country-flag">🇯🇵</span><span class="country-name">Japan</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Mexico')"><span class="country-flag">🇲🇽</span><span class="country-name">Mexico</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Netherlands')"><span class="country-flag">🇳🇱</span><span class="country-name">Netherlands</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Portugal')"><span class="country-flag">🇵🇹</span><span class="country-name">Portugal</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Spain')"><span class="country-flag">🇪🇸</span><span class="country-name">Spain</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'Thailand')"><span class="country-flag">🇹🇭</span><span class="country-name">Thailand</span><div class="country-radio"></div></div>
+    <div class="country-row" onclick="selectCountry(this,'USA')"><span class="country-flag">🇺🇸</span><span class="country-name">USA</span><div class="country-radio"></div></div>
+  </div>
+  <!-- CTA -->
+  <div style="padding:12px 16px 20px;flex-shrink:0;border-top:1px solid #F9FAFB;">
+    <button id="cl2-btn" class="btn btn-primary off" onclick="if(!this.classList.contains('off'))go('s-create-3')">Continue</button>
+  </div>
+</div>
+
+<!-- ================================================
+     CREATE LIST — Step 3: Travel Dates
+================================================ -->
+<div class="screen hidden" id="s-create-3" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5L1.5 8l7 6.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp; Create a list</button>
+    <span style="margin-left:auto;font-size:13px;color:var(--text3);font-weight:500;">Step 3 of 4</span>
+  </div>
+  <div class="scroll-body" style="flex:1;background:white;">
+    <div class="step-bar" style="margin-top:4px;">
+      <div class="step-seg done"></div><div class="step-seg done"></div><div class="step-seg done"></div><div class="step-seg"></div>
+    </div>
+    <div style="padding:0 16px 16px;">
+      <h2 style="font-size:24px;font-weight:800;color:var(--text);margin-bottom:6px;">Select travel dates</h2>
+      <p style="font-size:14px;color:var(--text3);">Choose when you're planning to travel.</p>
+    </div>
+    <!-- Calendar card -->
+    <div class="cal-card">
+      <div class="cal-nav">
+        <button class="cal-arrow">‹</button>
+        <span class="cal-month-label">July 2026</span>
+        <button class="cal-arrow">›</button>
+      </div>
+      <div class="cal-grid">
+        <div class="cal-dow">Mo</div><div class="cal-dow">Tu</div><div class="cal-dow">We</div><div class="cal-dow">Th</div><div class="cal-dow">Fr</div><div class="cal-dow">Sa</div><div class="cal-dow">Su</div>
+        <!-- Week 1: Jul starts Wed -->
+        <div class="cal-day empty"></div><div class="cal-day empty"></div><div class="cal-day">1</div><div class="cal-day">2</div><div class="cal-day">3</div><div class="cal-day">4</div><div class="cal-day">5</div>
+        <!-- Week 2 -->
+        <div class="cal-day">6</div><div class="cal-day">7</div><div class="cal-day">8</div><div class="cal-day">9</div><div class="cal-day">10</div><div class="cal-day">11</div><div class="cal-day">12</div>
+        <!-- Week 3: 15 is start -->
+        <div class="cal-day">13</div><div class="cal-day">14</div><div class="cal-day sel-start" onclick="go('s-create-3')">15</div><div class="cal-day range">16</div><div class="cal-day range">17</div><div class="cal-day range">18</div><div class="cal-day range">19</div>
+        <!-- Week 4: 25 is end -->
+        <div class="cal-day range">20</div><div class="cal-day range">21</div><div class="cal-day range">22</div><div class="cal-day range">23</div><div class="cal-day range">24</div><div class="cal-day sel-end" onclick="go('s-create-3')">25</div><div class="cal-day">26</div>
+        <!-- Week 5 -->
+        <div class="cal-day">27</div><div class="cal-day">28</div><div class="cal-day">29</div><div class="cal-day">30</div><div class="cal-day">31</div><div class="cal-day empty"></div><div class="cal-day empty"></div>
+      </div>
+    </div>
+    <!-- Date range pill -->
+    <div class="cal-range-pill">Jul 15 &nbsp;to&nbsp; Jul 25 &nbsp;•&nbsp; 10 nights</div>
+    <div style="height:10px;"></div>
+  </div>
+  <!-- CTA -->
+  <div style="padding:10px 16px 6px;flex-shrink:0;border-top:1px solid #F9FAFB;">
+    <button class="btn btn-primary" onclick="go('s-create-4')">Continue</button>
+    <button onclick="go('s-create-4')" style="width:100%;margin-top:10px;background:none;border:none;cursor:pointer;font-size:14px;color:var(--text3);text-decoration:underline;padding:6px 0 16px;">Continue without dates</button>
+  </div>
+</div>
+
+<!-- ================================================
+     CREATE LIST — Step 4: Categories
+================================================ -->
+<div class="screen hidden" id="s-create-4" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5L1.5 8l7 6.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp; Create a list</button>
+    <span style="margin-left:auto;font-size:13px;color:var(--text3);font-weight:500;">Step 4 of 4</span>
+  </div>
+  <div class="scroll-body" style="flex:1;background:white;">
+    <div class="step-bar" style="margin-top:4px;">
+      <div class="step-seg done"></div><div class="step-seg done"></div><div class="step-seg done"></div><div class="step-seg done"></div>
+    </div>
+    <div style="padding:0 16px 20px;">
+      <h2 style="font-size:24px;font-weight:800;color:var(--text);margin-bottom:6px;">Add categories</h2>
+      <p style="font-size:14px;color:var(--text3);">Choose what you want to track in your list.</p>
+    </div>
+    <div class="cat-grid">
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🍴</span> Restaurants <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🏨</span> Hotels <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🏛</span> Attractions <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>✈️</span> Flights <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🎨</span> Museums <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🍹</span> Food & Drinks <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🏔️</span> Outdoor <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🛍️</span> Shopping <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>💆</span> Wellness <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🌙</span> Nightlife <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+      <div class="cat-chip" onclick="toggleCat(this)"><span>🎉</span> Events <span class="cat-chip-plus">+</span><span class="cat-check">✓</span></div>
+    </div>
+  </div>
+  <!-- CTA -->
+  <div style="padding:12px 16px 20px;flex-shrink:0;border-top:1px solid #F9FAFB;">
+    <button class="btn btn-primary" onclick="go('s-my-lists-filled')">Create list</button>
+  </div>
+</div>
+
+
+<!-- ================================================
+     MY PROFILE — Chris Miller
+================================================ -->
+<div class="screen hidden" id="s-profile" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="5" width="3" height="6" rx=".8" fill="#111827"/><rect x="4.7" y="3.3" width="3" height="7.7" rx=".8" fill="#111827"/><rect x="9.4" y="1.5" width="3" height="9.5" rx=".8" fill="#111827"/><rect x="14.1" y="0" width="3" height="11" rx=".8" fill="#111827"/></svg><svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.8C10.5 2.8 12.7 3.8 14.3 5.4L15.6 4.1C13.7 2.1 11 1 8 1s-5.7 1.1-7.6 3.1l1.3 1.3C3.3 3.8 5.5 2.8 8 2.8zm0 2.8c1.7 0 3.2.7 4.3 1.8l1.3-1.3C12.1 4.6 10.2 3.8 8 3.8S3.9 4.6 2.4 6.1l1.3 1.3C4.8 6.3 6.3 5.6 8 5.6zm0 2.8c.8 0 1.6.3 2.1.9L8 11.5 5.9 9.3c.5-.6 1.3-.9 2.1-.9z" fill="#111827"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".75" y=".75" width="20.5" height="10.5" rx="2.25" stroke="#111827" stroke-width="1.5" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.5" fill="#111827"/><path d="M22.5 4v4a1.8 1.8 0 000-4z" fill="#111827"/></svg></div></div>
+
+  <!-- Header bar -->
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 16px 10px;flex-shrink:0;">
+    <span style="font-size:20px;font-weight:800;color:var(--text);">Chris Sans</span>
+    <div style="display:flex;gap:16px;">
+      <button onclick="go('s-settings')" style="background:none;border:none;cursor:pointer;">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M16 3H6a1 1 0 00-1 1v14a1 1 0 001 1h10a1 1 0 001-1V4a1 1 0 00-1-1z" stroke="#111827" stroke-width="1.6"/><path d="M8 7h6M8 11h6M8 15h4" stroke="#111827" stroke-width="1.6" stroke-linecap="round"/><path d="M14 3v2" stroke="#111827" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <button onclick="go('s-settings')" style="background:none;border:none;cursor:pointer;">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M4 6h14M4 11h14M4 16h14" stroke="#111827" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="scroll-body" style="flex:1;background:white;">
+    <!-- Avatar + name -->
+    <div class="profile-header-row">
+      <div class="profile-big-av"></div>
+      <div class="profile-name-block">
+        <div class="profile-full-name">Chris Miller</div>
+        <div class="profile-handle">@chris.miller</div>
+      </div>
+    </div>
+    <p class="profile-bio">Travel addict. Always looking for hidden gems and local food spots. Based in NYC 🌎</p>
+
+    <!-- Following row -->
+    <div style="display:flex;align-items:center;gap:8px;padding:0 16px 14px;">
+      <div style="display:flex;">
+        <div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#f093fb,#f5576c);border:2px solid white;margin-right:-8px;"></div>
+        <div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#4facfe,#00f2fe);border:2px solid white;margin-right:-8px;"></div>
+        <div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#43e97b,#38f9d7);border:2px solid white;margin-right:-8px;"></div>
+        <div style="width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#fa709a,#fee140);border:2px solid white;"></div>
+      </div>
+      <span style="font-size:13px;color:var(--text3);">135 following this list</span>
+    </div>
+
+    <!-- Stats -->
+    <div class="profile-stats-row">
+      <div class="profile-stat"><div class="profile-stat-val">1.2K</div><div class="profile-stat-lbl">Followers</div></div>
+      <div class="profile-stat"><div class="profile-stat-val">348</div><div class="profile-stat-lbl">Following</div></div>
+      <div class="profile-stat"><div class="profile-stat-val">24</div><div class="profile-stat-lbl">Lists</div></div>
+    </div>
+
+    <!-- Create list CTA -->
+    <div style="padding:0 16px 18px;">
+      <button class="btn btn-primary" onclick="go('s-create-1')">+ &nbsp;Create list</button>
+    </div>
+
+    <!-- Interests -->
+    <div style="padding:0 16px 14px;">
+      <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:10px;">Interests</div>
+      <div class="tags" style="gap:8px;">
+        <div class="tag">🏔️ Outdoor</div>
+        <div class="tag">🍴 Food &amp; Drinks</div>
+        <div class="tag">🎉 Events</div>
+        <div class="tag">💆 Wellness</div>
+        <div class="tag">🏛 Museums <span class="tag-plus">+</span></div>
+      </div>
+    </div>
+
+    <!-- My Lists grid -->
+    <div style="padding:0 16px 10px;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:16px;font-weight:700;color:var(--text);">My Lists <span style="color:var(--text3);font-weight:400;">(24)</span></span>
+    </div>
+    <div class="lists-grid">
+      <div class="list-tile" onclick="go('s-list-detail')">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#74b9d1,#2d6e8a);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">5 Days in Amalfi… • Italy</div><div class="list-tile-count">10 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#7ab648,#2a6e2a);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">7 Days in Bali… • Indonesia</div><div class="list-tile-count">12 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#c3e0f5,#5bafd6);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">14 Days in Ne… • Australia</div><div class="list-tile-count">20 items</div></div>
+      </div>
+      <div class="list-tile">
+        <div class="list-tile-img" style="background:linear-gradient(160deg,#e8b89a,#c0783c);"></div>
+        <div class="list-tile-info"><div class="list-tile-title">3 Days in Tokyo… • Japan</div><div class="list-tile-count">15 items</div></div>
+      </div>
+    </div>
+    <div style="height:20px;"></div>
+  </div>
+
+  <!-- Tab bar — Profile active -->
+  <div class="tab-bar">
+    <div class="tab-item" onclick="go('s-explore')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#9CA3AF" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"/></svg></div><span>Explore</span></div>
+    <div class="tab-item" onclick="go('s-my-lists')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>My lists</span></div>
+    <div class="tab-item" onclick="go('s-bookings')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Booking</span></div>
+    <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" fill="none"/></svg></div><span>Wishlist</span></div>
+    <div class="tab-item active"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#7C3AED" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#7C3AED" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Profile</span></div>
+  </div>
+</div>
+
+<!-- ================================================
+     ACCOUNT SETTINGS
+================================================ -->
+<div class="screen hidden" id="s-settings" style="background:#F9FAFB;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"></div></div>
+  <div class="nav">
+    <button class="nav-back" onclick="goBack()"><svg width="10" height="16" viewBox="0 0 10 16" fill="none"><path d="M8.5 1.5L1.5 8l7 6.5" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>&nbsp; Settings</button>
+  </div>
+  <div class="scroll-body" style="flex:1;background:#F9FAFB;">
+
+    <!-- Account information -->
+    <div class="settings-section-hdr">Account Information</div>
+    <div style="background:white;border-radius:14px;margin:0 16px 16px;overflow:hidden;">
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="7" r="3.5" stroke="#6B7280" stroke-width="1.5"/><path d="M2.5 16c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Profile Picture</span>
+        <div style="width:28px;height:28px;border-radius:50%;background:var(--purple);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:white;margin-right:6px;">JD</div>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="7" r="3.5" stroke="#6B7280" stroke-width="1.5"/><path d="M2.5 16c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Name</span>
+        <span class="settings-row-value">James Durant</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 5h14v10H2z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round"/><path d="M2 5l7 6 7-6" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Nickname</span>
+        <span class="settings-row-value">@jamesdur</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 5h14v10H2z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round"/><path d="M2 5l7 6 7-6" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Email</span>
+        <span class="settings-row-value" style="font-size:12px;">james@example.com</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="4" y="7" width="10" height="8" rx="2" stroke="#6B7280" stroke-width="1.5"/><path d="M6 7V5a3 3 0 016 0v2" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Password</span>
+        <span class="settings-row-value">••••••••</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 4h2l2 4-1.5 1a10 10 0 004.5 4.5L11 12l4 2v2a2 2 0 01-2 2A14 14 0 012 6a2 2 0 012-2z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+        <span class="settings-row-label">Phone</span>
+        <span class="settings-row-value">+1 555 234 5678</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" stroke="#6B7280" stroke-width="1.5"/><path d="M9 2a5 5 0 010 14" stroke="#6B7280" stroke-width="1.5"/><path d="M2 9h14" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Country</span>
+        <span class="settings-row-value">United States</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row" style="border:none;">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2C6.2 2 4 4.3 4 7c0 4 5 9 5 9s5-5 5-9c0-2.7-2.2-5-5-5zm0 6a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" stroke="#6B7280" stroke-width="1.5"/></svg></div>
+        <span class="settings-row-label">City</span>
+        <span class="settings-row-value">New York</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+    </div>
+
+    <!-- Subscription -->
+    <div class="settings-section-hdr">Subscription</div>
+    <div style="background:white;border-radius:14px;margin:0 16px 16px;overflow:hidden;">
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="2" y="5" width="14" height="10" rx="2" stroke="#6B7280" stroke-width="1.5"/><path d="M2 9h14" stroke="#6B7280" stroke-width="1.5"/></svg></div>
+        <span class="settings-row-label">Current Plan</span>
+        <span class="settings-row-value" style="color:var(--purple);font-weight:600;">Free Trial</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+      <div class="settings-row" style="border:none;">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" stroke="#6B7280" stroke-width="1.5"/><path d="M9 6v3l2 2" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Manage Subscription</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+    </div>
+
+    <!-- Notifications -->
+    <div class="settings-section-hdr">Notifications</div>
+    <div style="background:white;border-radius:14px;margin:0 16px 16px;overflow:hidden;">
+      <div class="settings-row">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 1a5 5 0 015 5c0 3.5 1 5 1 5H3s1-1.5 1-5a5 5 0 015-5zm-1.5 12h3a1.5 1.5 0 01-3 0z" stroke="#6B7280" stroke-width="1.5"/></svg></div>
+        <span class="settings-row-label">Push Notifications</span>
+        <div class="tog on" style="margin-left:auto;" onclick="this.classList.toggle('on')"></div>
+      </div>
+      <div class="settings-row" style="border:none;">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 5h14v10H2z" stroke="#6B7280" stroke-width="1.5" stroke-linejoin="round"/><path d="M2 5l7 6 7-6" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Email Notifications</span>
+        <div class="tog" style="margin-left:auto;" onclick="this.classList.toggle('on')"></div>
+      </div>
+    </div>
+
+    <!-- Payment -->
+    <div class="settings-section-hdr">Payment</div>
+    <div style="background:white;border-radius:14px;margin:0 16px 16px;overflow:hidden;">
+      <div class="settings-row" style="border:none;">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" stroke="#6B7280" stroke-width="1.5"/><path d="M9 5v8M5 9h8" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+        <span class="settings-row-label">Add Payment Method</span>
+        <span class="settings-row-chevron">›</span>
+      </div>
+    </div>
+
+    <!-- Danger zone -->
+    <div class="settings-section-hdr">Danger Zone</div>
+    <div style="background:white;border-radius:14px;margin:0 16px 24px;overflow:hidden;">
+      <div class="settings-row danger" style="border:none;">
+        <div class="settings-row-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><polyline points="3,6 15,6" stroke="#EF4444" stroke-width="1.5" stroke-linecap="round"/><path d="M6 6V4h6v2M7 9v5M11 9v5" stroke="#EF4444" stroke-width="1.5" stroke-linecap="round"/><path d="M4 6l1 10h8l1-10" stroke="#EF4444" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+        <span class="settings-row-label">Delete Account</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================
+     MY BOOKINGS
+================================================ -->
+<div class="screen hidden" id="s-bookings" style="background:white;display:flex;flex-direction:column;">
+  <div class="sb"><span>9:41</span><div class="sb-right"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="5" width="3" height="6" rx=".8" fill="#111827"/><rect x="4.7" y="3.3" width="3" height="7.7" rx=".8" fill="#111827"/><rect x="9.4" y="1.5" width="3" height="9.5" rx=".8" fill="#111827"/><rect x="14.1" y="0" width="3" height="11" rx=".8" fill="#111827"/></svg><svg width="16" height="11" viewBox="0 0 16 11"><path d="M8 2.8C10.5 2.8 12.7 3.8 14.3 5.4L15.6 4.1C13.7 2.1 11 1 8 1s-5.7 1.1-7.6 3.1l1.3 1.3C3.3 3.8 5.5 2.8 8 2.8zm0 2.8c1.7 0 3.2.7 4.3 1.8l1.3-1.3C12.1 4.6 10.2 3.8 8 3.8S3.9 4.6 2.4 6.1l1.3 1.3C4.8 6.3 6.3 5.6 8 5.6zm0 2.8c.8 0 1.6.3 2.1.9L8 11.5 5.9 9.3c.5-.6 1.3-.9 2.1-.9z" fill="#111827"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".75" y=".75" width="20.5" height="10.5" rx="2.25" stroke="#111827" stroke-width="1.5" fill="none"/><rect x="2" y="2" width="17" height="8" rx="1.5" fill="#111827"/><path d="M22.5 4v4a1.8 1.8 0 000-4z" fill="#111827"/></svg></div></div>
+
+  <!-- Header -->
+  <div style="padding:6px 16px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+    <h1 style="font-size:26px;font-weight:800;color:var(--text);">My bookings</h1>
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 2a5 5 0 015 5c0 3.5 1 5 1 5H5s1-1.5 1-5a5 5 0 015-5zm-1.5 13h3a1.5 1.5 0 01-3 0z" stroke="#111827" stroke-width="1.6"/></svg>
+  </div>
+
+  <!-- Search bar -->
+  <div style="margin:0 16px 12px;display:flex;align-items:center;gap:10px;padding:11px 16px;border:1.5px solid var(--border);border-radius:100px;flex-shrink:0;">
+    <div style="width:16px;height:16px;border:2px solid #D1D5DB;border-radius:50%;flex-shrink:0;"></div>
+    <span style="font-size:14px;color:var(--text4);">Search bookings...</span>
+  </div>
+
+  <!-- Filter pills -->
+  <div class="booking-filters">
+    <div class="booking-filter active" onclick="bookingFilter(this)">All</div>
+    <div class="booking-filter" onclick="bookingFilter(this)">Upcoming</div>
+    <div class="booking-filter" onclick="bookingFilter(this)">Completed</div>
+    <div class="booking-filter" onclick="bookingFilter(this)">Cancelled</div>
+  </div>
+
+  <div class="scroll-body" style="flex:1;background:white;">
+    <!-- Trip section -->
+    <div class="booking-trip-hdr">
+      <div class="booking-trip-title">Amalfi Coast Trip</div>
+      <div class="booking-trip-dates">Sep 15 – Sep 20 • 2026</div>
+    </div>
+
+    <!-- Hotel card -->
+    <div class="booking-card">
+      <div class="booking-card-top">
+        <div class="booking-card-icon">🏨</div>
+        <div class="booking-status confirmed">Confirmed</div>
+      </div>
+      <div class="booking-card-name">Park Hyatt Sydney</div>
+      <div class="booking-card-sub">Check-in: Mon 15 &nbsp;•&nbsp; Check out: Fri 18</div>
+      <div class="booking-card-footer">
+        <span class="booking-card-detail">3 nights • 1 room</span>
+        <span class="booking-card-price">$892</span>
+      </div>
+    </div>
+
+    <!-- Flight card -->
+    <div class="booking-card">
+      <div class="booking-card-top">
+        <div class="booking-card-icon">✈️</div>
+        <div class="booking-status pending">Pending</div>
+      </div>
+      <div class="booking-card-name">Sydney &gt; Naples</div>
+      <div class="booking-card-sub">Thu 18, 2026 &nbsp;•&nbsp; 10:30 AM</div>
+      <div class="booking-card-footer">
+        <span class="booking-card-detail">Qantas • QF7 • Economy</span>
+        <span class="booking-card-price">$1,240</span>
+      </div>
+    </div>
+
+    <div style="height:20px;"></div>
+  </div>
+
+  <!-- Tab bar — Booking active -->
+  <div class="tab-bar">
+    <div class="tab-item" onclick="go('s-explore')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#9CA3AF" stroke-width="1.8"/><path d="M11 3v8l5 3" stroke="#9CA3AF" stroke-width="1.8" stroke-linecap="round"/></svg></div><span>Explore</span></div>
+    <div class="tab-item" onclick="go('s-my-lists')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="14" rx="2" stroke="#9CA3AF" stroke-width="1.6"/><path d="M7 9h8M7 13h5" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>My lists</span></div>
+    <div class="tab-item active"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="4" width="16" height="15" rx="2" stroke="#7C3AED" stroke-width="1.6"/><path d="M7 2v4M15 2v4M3 9h16" stroke="#7C3AED" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Booking</span></div>
+    <div class="tab-item"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 18s-8-5-8-10a5 5 0 0110 0 5 5 0 0110 0c0 5-8 10-8 10z" stroke="#9CA3AF" stroke-width="1.6" fill="none"/></svg></div><span>Wishlist</span></div>
+    <div class="tab-item" onclick="go('s-profile')"><div class="tab-icon"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#9CA3AF" stroke-width="1.6"/><path d="M4 19c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="#9CA3AF" stroke-width="1.6" stroke-linecap="round"/></svg></div><span>Profile</span></div>
+  </div>
+</div>
+
+</div><!-- end #phone -->
+
+<!-- ============================
+     FLOW NAVIGATOR
+============================ -->
+<div id="flow-nav">
+  <span class="flow-label">Jump to screen →</span>
+  <button class="flow-btn" onclick="go('s-splash')">Splash</button>
+  <button class="flow-btn" onclick="go('s-welcome')">Welcome</button>
+  <button class="flow-btn" onclick="go('s-ob1')">Onboarding 1</button>
+  <button class="flow-btn" onclick="go('s-ob2')">Onboarding 2</button>
+  <button class="flow-btn" onclick="go('s-ob3')">Onboarding 3</button>
+  <button class="flow-btn" onclick="go('s-phone')">Sign up</button>
+  <button class="flow-btn" onclick="go('s-otp')">OTP Code</button>
+  <button class="flow-btn" onclick="go('s-pricing')">Pricing</button>
+  <button class="flow-btn" onclick="go('s-personalize')">Personalize</button>
+  <button class="flow-btn" onclick="go('s-location')">Add Location</button>
+  <button class="flow-btn" onclick="go('s-set-profile')">Set Profile</button>
+  <button class="flow-btn" onclick="go('s-invite-friends')">Invite Friends 👥</button>
+  <button class="flow-btn" onclick="go('s-follow-users')">Follow Users ➕</button>
+  <button class="flow-btn" onclick="go('s-allset')">All Set ✅</button>
+  <button class="flow-btn" onclick="go('s-login')">Login</button>
+  <button class="flow-btn" onclick="go('s-reset')">Reset Password</button>
+  <button class="flow-btn" onclick="go('s-explore');setTimeout(openConcierge,400)">AI Concierge ✦</button>
+  <button class="flow-btn" onclick="go('s-explore')">Explore 🗺</button>
+  <button class="flow-btn" onclick="go('s-user-profile')">User Profile 👤</button>
+  <button class="flow-btn" onclick="go('s-list-detail')">List Detail 📋</button>
+  <button class="flow-btn" onclick="go('s-my-lists')">My Lists 📋</button>
+  <button class="flow-btn" onclick="go('s-my-lists-filled')">My Lists (filled) ✅</button>
+  <button class="flow-btn" onclick="go('s-create-1')">Create List — Step 1</button>
+  <button class="flow-btn" onclick="go('s-create-2')">Create List — Step 2</button>
+  <button class="flow-btn" onclick="go('s-create-3')">Create List — Step 3</button>
+  <button class="flow-btn" onclick="go('s-create-4')">Create List — Step 4</button>
+  <button class="flow-btn" onclick="go('s-profile')">My Profile 👤</button>
+  <button class="flow-btn" onclick="go('s-settings')">Settings ⚙️</button>
+  <button class="flow-btn" onclick="go('s-bookings')">My Bookings 🗓</button>
+</div>
+
+<script>
+/* ============================
+   NAVIGATION
+============================ */
+let history = [];
+let current = 's-splash';
+
+function go(id) {
+  if (id === current) return;
+  document.getElementById(current).classList.add('hidden');
+  const next = document.getElementById(id);
+  next.classList.remove('hidden', 'entering', 'entering-back');
+  void next.offsetWidth;
+  next.classList.add('entering');
+  history.push(current);
+  current = id;
+  if (id === 's-invite-friends') initInviteFriends();
+  if (id === 's-follow-users') initFollowUsers();
+}
+
+function goBack() {
+  if (history.length === 0) return;
+  const prev = history.pop();
+  document.getElementById(current).classList.add('hidden');
+  const prevEl = document.getElementById(prev);
+  prevEl.classList.remove('hidden', 'entering', 'entering-back');
+  void prevEl.offsetWidth;
+  prevEl.classList.add('entering-back');
+  current = prev;
+}
+
+/* ============================
+   SIGN UP LOGIC
+============================ */
+let termsChecked = false;
+let activeSignupTab = 'phone';
+
+function switchSignupTab(tab) {
+  activeSignupTab = tab;
+  document.getElementById('tab-phone').classList.toggle('active', tab === 'phone');
+  document.getElementById('tab-email').classList.toggle('active', tab === 'email');
+  document.getElementById('phone-fields').style.display = tab === 'phone' ? 'block' : 'none';
+  document.getElementById('email-fields').style.display = tab === 'email' ? 'block' : 'none';
+  updateSendBtn();
+}
+
+function toggleTerms() {
+  termsChecked = !termsChecked;
+  const cb = document.getElementById('terms-cb');
+  if (termsChecked) {
+    cb.classList.add('checked');
+    cb.innerHTML = '<svg width="12" height="9" viewBox="0 0 12 9" fill="none"><path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  } else {
+    cb.classList.remove('checked');
+    cb.innerHTML = '';
+  }
+  updateSendBtn();
+}
+
+function checkPhoneInput() { updateSendBtn(); }
+function checkEmailInput() { updateSendBtn(); }
+
+function updateSendBtn() {
+  const phoneVal = document.getElementById('phone-input').value.trim();
+  const emailVal = document.getElementById('email-input').value.trim();
+  const hasValue = activeSignupTab === 'phone' ? phoneVal.length > 0 : emailVal.length > 0;
+  const btn = document.getElementById('send-code-btn');
+  if (hasValue && termsChecked) {
+    btn.classList.remove('off');
+  } else {
+    btn.classList.add('off');
+  }
+}
+
+/* ============================
+   PRICING PLAN
+============================ */
+let selectedPlan = 'monthly';
+
+function selectPlan(plan) {
+  selectedPlan = plan;
+  document.getElementById('card-free').classList.toggle('selected', plan === 'free');
+  document.getElementById('card-monthly').classList.toggle('selected', plan === 'monthly');
+  document.getElementById('radio-free').classList.toggle('on', plan === 'free');
+  document.getElementById('radio-monthly').classList.toggle('on', plan === 'monthly');
+  document.getElementById('pricing-cta').textContent = plan === 'free' ? 'Start free trial' : 'Start monthly plan';
+}
+
+/* ============================
+   INTEREST TAGS
+============================ */
+let selectedTags = 0;
+
+function toggleTag(el) {
+  el.classList.toggle('on');
+  selectedTags = document.querySelectorAll('.tag.on').length;
+  const btn = document.getElementById('personalize-continue');
+  if (selectedTags > 0) {
+    btn.classList.remove('off');
+  } else {
+    btn.classList.add('off');
+  }
+}
+
+/* ============================
+   LOGIN
+============================ */
+function checkLoginPw() {
+  const val = document.getElementById('login-pw').value;
+  const btn = document.getElementById('login-btn');
+  if (val.length > 0) btn.classList.remove('off');
+  else btn.classList.add('off');
+}
+
+/* ============================
+   RESET PASSWORD
+============================ */
+let selectedReset = null;
+
+function selectReset(opt) {
+  selectedReset = opt;
+  document.getElementById('reset-sms').classList.toggle('on', opt === 'sms');
+  document.getElementById('reset-email').classList.toggle('on', opt === 'email');
+  document.getElementById('r-sms').classList.toggle('on', opt === 'sms');
+  document.getElementById('r-email').classList.toggle('on', opt === 'email');
+  document.getElementById('reset-send-btn').classList.remove('off');
+}
+
+/* ============================================
+   MY LISTS + CREATE LIST LOGIC
+============================================ */
+
+// Active / Past tab toggle
+function mlSwitchTab(tab) {
+  document.getElementById('ml-tab-active').classList.toggle('active', tab === 'active');
+  document.getElementById('ml-tab-past').classList.toggle('active', tab === 'past');
+  const activeEl = document.getElementById('ml-active-empty');
+  const pastEl   = document.getElementById('ml-past-empty');
+  const ctaEl    = document.getElementById('ml-cta-bar');
+  if (tab === 'active') {
+    activeEl.style.display = 'flex'; pastEl.style.display = 'none'; ctaEl.style.display = '';
+  } else {
+    activeEl.style.display = 'none'; pastEl.style.display = 'flex'; ctaEl.style.display = 'none';
+  }
+}
+
+// Step 1 — enable Continue once name has text
+function cl1Check() {
+  const val = document.getElementById('cl-name').value.trim();
+  const btn = document.getElementById('cl1-btn');
+  btn.classList.toggle('off', val.length === 0);
+}
+
+// Step 2 — country radio selection
+function selectCountry(row, name) {
+  document.querySelectorAll('#country-list .country-radio').forEach(r => r.classList.remove('on'));
+  row.querySelector('.country-radio').classList.add('on');
+  document.getElementById('cl2-btn').classList.remove('off');
+}
+
+// Step 2 — live filter
+function filterCountries(q) {
+  const rows = document.querySelectorAll('#country-list .country-row');
+  rows.forEach(r => {
+    const name = r.querySelector('.country-name').textContent.toLowerCase();
+    r.style.display = name.includes(q.toLowerCase()) ? '' : 'none';
+  });
+}
+
+// Step 4 — toggle category chip
+function toggleCat(chip) {
+  chip.classList.toggle('on');
+}
+
+// Booking filter pill toggle
+function bookingFilter(el) {
+  el.closest('.booking-filters').querySelectorAll('.booking-filter').forEach(f => f.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ============================================
+   AI CONCIERGE BOTTOM SHEET ENGINE
+============================================ */
+let csOpen = false;
+let csStep = 0;          // conversation step
+let selectedDays = null;
+let selectedInterests = [];
+
+function openConcierge() {
+  csOpen = true;
+  document.getElementById('cs-overlay').classList.add('visible');
+  document.getElementById('cs-sheet').classList.add('open');
+  // Reset to welcome
+  csStep = 0;
+  selectedDays = null;
+  selectedInterests = [];
+  const msgs = document.getElementById('cs-messages');
+  // Remove any injected chat beyond welcome
+  while (msgs.children.length > 1) msgs.removeChild(msgs.lastChild);
+  document.getElementById('cs-welcome').style.display = '';
+  document.getElementById('cs-input').value = '';
+  document.getElementById('cs-upsell').classList.remove('visible');
+  document.getElementById('cs-input-bar').classList.remove('dimmed');
+  document.getElementById('cs-send-btn').classList.add('dim');
+  updateCsSendBtn();
+}
+
+function closeConcierge() {
+  csOpen = false;
+  document.getElementById('cs-overlay').classList.remove('visible');
+  document.getElementById('cs-sheet').classList.remove('open');
+}
+
+function updateCsSendBtn() {
+  const val = document.getElementById('cs-input').value.trim();
+  const btn = document.getElementById('cs-send-btn');
+  btn.classList.toggle('dim', val.length === 0);
+}
+
+function sendMsg() {
+  const input = document.getElementById('cs-input');
+  const val = input.value.trim();
+  if (!val) return;
+  input.value = '';
+  updateCsSendBtn();
+  appendUserBubble(val);
+  input.blur();
+  // Route based on step
+  if (csStep === 1) {
+    // User typed destination
+    setTimeout(() => appendAIBubble('Amazing choice! How many days are you planning to stay?', showDayChips), 700);
+    csStep = 2;
+  } else if (csStep >= 3) {
+    // Generic follow-up
+    setTimeout(() => appendAIBubble('Great! I\'ll keep that in mind while building your itinerary.'), 600);
+  }
+}
+
+function startChat(type) {
+  // Hide welcome
+  document.getElementById('cs-welcome').style.display = 'none';
+  csStep = 1;
+  if (type === 'create') {
+    showTyping(() => appendAIBubble("Let's plan your trip! Where would you like to go?"));
+  } else if (type === 'nearby') {
+    showTyping(() => appendAIBubble("Sure! I found 12 places near Rome, Italy worth visiting today 📍"));
+    csStep = 99;
+  } else if (type === 'ranked') {
+    showTyping(() => appendAIBubble("Here are the top-ranked lists in Rome, Italy right now ⭐"));
+    csStep = 99;
+  }
+}
+
+function showDayChips() {
+  const chips = makeEl('div', 'cs-replies');
+  ['3 days','5 days','7 days','10+ days'].forEach(d => {
+    const c = makeEl('button', 'cs-reply', d);
+    c.onclick = () => pickDay(d, chips);
+    chips.appendChild(c);
+  });
+  appendToMessages(chips);
+}
+
+function pickDay(val, chipsEl) {
+  selectedDays = val;
+  chipsEl.querySelectorAll('.cs-reply').forEach(c => {
+    c.classList.toggle('selected', c.textContent === val);
+    c.onclick = null;
+  });
+  appendUserBubble(val);
+  csStep = 3;
+  setTimeout(() => {
+    appendAIBubble("Perfect! What kind of experiences are you most interested in? Select all that apply:");
+    setTimeout(showInterestChips, 500);
+  }, 700);
+}
+
+function showInterestChips() {
+  const wrap = makeEl('div', 'cs-interests');
+  const interests = [
+    {emoji:'🏔️', label:'Outdoor'},
+    {emoji:'🍴', label:'Food & Drinks'},
+    {emoji:'🎉', label:'Events'},
+    {emoji:'💆', label:'Wellness'},
+    {emoji:'🏛', label:'Museums'}
+  ];
+  interests.forEach(({emoji, label}) => {
+    const c = makeEl('button', 'cs-interest', emoji + ' ' + label);
+    c.onclick = () => toggleInterest(label, c);
+    wrap.appendChild(c);
+  });
+  // Plus button
+  const plus = makeEl('button', 'cs-interest', '+');
+  wrap.appendChild(plus);
+  appendToMessages(wrap);
+  csStep = 4;
+}
+
+function toggleInterest(label, el) {
+  el.classList.toggle('on');
+  if (el.classList.contains('on')) {
+    if (!selectedInterests.includes(label)) selectedInterests.push(label);
+  } else {
+    selectedInterests = selectedInterests.filter(i => i !== label);
+  }
+  // Show confirm CTA if at least one selected
+  let cta = document.getElementById('cs-cta');
+  if (selectedInterests.length > 0 && !cta) {
+    cta = makeEl('button', 'cs-create-btn', '✦  Create my trip list');
+    cta.id = 'cs-cta';
+    cta.onclick = buildTrip;
+    appendToMessages(cta);
+  } else if (selectedInterests.length === 0 && cta) {
+    cta.remove();
+  }
+}
+
+function buildTrip() {
+  // Hide interest chips and CTA
+  document.getElementById('cs-cta')?.remove();
+  appendUserBubble(selectedInterests.join(', '));
+  setTimeout(() => {
+    appendAIBubble("Perfect! I've got all the information I need 🙌");
+    setTimeout(showLoadingState, 600);
+  }, 600);
+  csStep = 5;
+}
+
+function showLoadingState() {
+  const card = makeEl('div', 'cs-progress-card');
+  const steps = [
+    {id:'ps1', label:'Finding top restaurants in Brooklyn', done:true},
+    {id:'ps2', label:'Adding museums & galleries', done:true},
+    {id:'ps3', label:'Discovering hidden gems...', done:false, active:true},
+    {id:'ps4', label:'Finalizing your itinerary', done:false, active:false},
+  ];
+
+  // "Building" AI bubble
+  const header = makeEl('div', 'cs-bubble-row');
+  const av = makeEl('div', 'cs-ai-av', 'AI');
+  const bub = makeEl('div', 'cs-bubble ai', 'Building your Brooklyn trip list...');
+  header.appendChild(av); header.appendChild(bub);
+  appendToMessages(header);
+
+  steps.forEach(s => {
+    const row = makeEl('div', 'cs-progress-row');
+    const ico = makeEl('div', 'cs-progress-icon');
+    if (s.done) {
+      ico.innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="8" fill="#22C55E"/><path d="M5.5 9 L7.8 11.5 L12.5 6.5" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    } else if (s.active) {
+      ico.innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="animation:spin 1s linear infinite;display:block"><circle cx="9" cy="9" r="7.5" stroke="#E5E7EB" stroke-width="2.5"/><path d="M9 1.5 A7.5 7.5 0 0 1 16.5 9" stroke="#7C3AED" stroke-width="2.5" stroke-linecap="round"/></svg>';
+    } else {
+      ico.innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7.5" stroke="#D1D5DB" stroke-width="2"/></svg>';
+    }
+    const lbl = makeEl('div', 'cs-progress-label' + (s.done ? ' done' : s.active ? ' active' : ''), s.label);
+    row.appendChild(ico); row.appendChild(lbl);
+    card.appendChild(row);
+  });
+
+  const note = makeEl('div', 'cs-progress-note', 'This usually takes a few seconds…');
+  card.appendChild(note);
+  appendToMessages(card);
+
+  // Simulate completion after 3s
+  setTimeout(showResult, 3200);
+}
+
+function showResult() {
+  // Clear all dynamic messages (keep welcome hidden)
+  const msgs = document.getElementById('cs-messages');
+  while (msgs.children.length > 1) msgs.removeChild(msgs.lastChild);
+
+  // Trip card — appears as first message at the top
+  const card = makeEl('div', 'cs-trip-card');
+  card.style.animation = 'msg-in .35s ease both';
+  card.innerHTML = `
+    <div class="cs-trip-hero">
+      <div style="width:100%;height:100%;background:linear-gradient(170deg,#7a5c48 0%,#4a3220 40%,#1c1008 100%);position:relative;">
+        <!-- brick texture simulation -->
+        <div style="position:absolute;inset:0;opacity:.25;background:repeating-linear-gradient(0deg,transparent,transparent 18px,rgba(0,0,0,.15) 18px,rgba(0,0,0,.15) 19px),repeating-linear-gradient(90deg,transparent,transparent 28px,rgba(0,0,0,.1) 28px,rgba(0,0,0,.1) 29px);"></div>
+        <!-- bridge silhouette -->
+        <svg style="position:absolute;bottom:30px;left:50%;transform:translateX(-50%)" width="160" height="80" viewBox="0 0 160 80" fill="none">
+          <line x1="0" y1="80" x2="160" y2="80" stroke="rgba(255,255,255,.2)" stroke-width="2"/>
+          <line x1="50" y1="10" x2="50" y2="80" stroke="rgba(255,255,255,.25)" stroke-width="2.5"/>
+          <line x1="110" y1="10" x2="110" y2="80" stroke="rgba(255,255,255,.25)" stroke-width="2.5"/>
+          <path d="M50 10 Q80 2 110 10" stroke="rgba(255,255,255,.3)" stroke-width="1.5" fill="none"/>
+          <path d="M50 10 L20 80" stroke="rgba(255,255,255,.15)" stroke-width="1" stroke-dasharray="3,4"/>
+          <path d="M50 10 L50 80" stroke="rgba(255,255,255,.1)" stroke-width="1" stroke-dasharray="3,4"/>
+          <path d="M50 10 L80 80" stroke="rgba(255,255,255,.1)" stroke-width="1" stroke-dasharray="3,4"/>
+          <path d="M110 10 L80 80" stroke="rgba(255,255,255,.1)" stroke-width="1" stroke-dasharray="3,4"/>
+          <path d="M110 10 L110 80" stroke="rgba(255,255,255,.1)" stroke-width="1" stroke-dasharray="3,4"/>
+          <path d="M110 10 L140 80" stroke="rgba(255,255,255,.15)" stroke-width="1" stroke-dasharray="3,4"/>
+        </svg>
+      </div>
+      <div class="cs-trip-overlay">
+        <div>
+          <div class="cs-trip-title">5 Days in Brooklyn</div>
+          <div class="cs-trip-sub">📍 USA · 5 days · 32 activities</div>
+        </div>
+      </div>
+    </div>
+    <button class="cs-view-btn" onclick="closeConcierge();go('s-list-detail')">→&nbsp;&nbsp;View trip list</button>
+  `;
+  appendToMessages(card);
+
+  // AI done messages — no delay, appear sequentially
+  setTimeout(() => {
+    appendAIBubble('Your Brooklyn itinerary is ready! 🎉');
+    setTimeout(() => {
+      appendAIBubble('I can also help you book hotels, restaurants, and activities. <strong>Upgrade to continue.</strong>');
+      setTimeout(showUpsell, 600);
+    }, 900);
+  }, 500);
+  csStep = 6;
+}
+
+function showUpsell() {
+  // Show the pinned upsell banner above input bar
+  document.getElementById('cs-upsell').classList.add('visible');
+  // Dim the input bar
+  document.getElementById('cs-input-bar').classList.add('dimmed');
+  document.getElementById('cs-send-btn').classList.add('dim');
+}
+
+/* ---- Helpers ---- */
+function appendToMessages(el) {
+  const msgs = document.getElementById('cs-messages');
+  msgs.appendChild(el);
+  setTimeout(() => msgs.scrollTo({top: msgs.scrollHeight, behavior:'smooth'}), 50);
+}
+
+function appendAIBubble(html, afterCb) {
+  // Typing first
+  const typing = makeEl('div', 'cs-bubble-row');
+  const av1 = makeEl('div', 'cs-ai-av', 'AI');
+  const typingBub = makeEl('div', 'cs-bubble ai');
+  typingBub.innerHTML = '<div class="cs-typing"><div class="cs-dot"></div><div class="cs-dot"></div><div class="cs-dot"></div></div>';
+  typing.appendChild(av1); typing.appendChild(typingBub);
+  appendToMessages(typing);
+
+  setTimeout(() => {
+    typing.remove();
+    const row = makeEl('div', 'cs-bubble-row');
+    const av2 = makeEl('div', 'cs-ai-av', 'AI');
+    const bub = makeEl('div', 'cs-bubble ai');
+    bub.innerHTML = html;
+    row.appendChild(av2); row.appendChild(bub);
+    appendToMessages(row);
+    if (afterCb) setTimeout(afterCb, 300);
+  }, 900);
+}
+
+function appendUserBubble(text) {
+  const row = makeEl('div', 'cs-bubble-row user');
+  const bub = makeEl('div', 'cs-bubble user', text);
+  row.appendChild(bub);
+  appendToMessages(row);
+}
+
+function showTyping(cb) {
+  const row = makeEl('div', 'cs-bubble-row');
+  const av = makeEl('div', 'cs-ai-av', 'AI');
+  const bub = makeEl('div', 'cs-bubble ai');
+  bub.innerHTML = '<div class="cs-typing"><div class="cs-dot"></div><div class="cs-dot"></div><div class="cs-dot"></div></div>';
+  row.appendChild(av); row.appendChild(bub);
+  appendToMessages(row);
+  setTimeout(() => { row.remove(); cb(); }, 900);
+}
+
+function makeEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+/* ============================
+   INVITE FRIENDS
+============================ */
+const ifContacts = [
+  { name: 'Charles\nLohan',   bg: 'linear-gradient(135deg,#C5A882,#A8836A)' },
+  { name: 'Annie\nWilliams',  bg: 'linear-gradient(135deg,#A8C5A0,#82A878)' },
+  { name: 'Daniel\nJohnson',  bg: 'linear-gradient(135deg,#8BA3C5,#6A82A8)' },
+  { name: 'James\nDavis',     bg: 'linear-gradient(135deg,#C5A0B0,#A87888)' },
+  { name: 'Julia\nSmith',     bg: 'linear-gradient(135deg,#B5A8C5,#9A82B0)' },
+  { name: 'Adam\nLewis',      bg: 'linear-gradient(135deg,#C5C0A8,#A89870)' },
+  { name: 'Mike\nBrown',      bg: 'linear-gradient(135deg,#A8C0C5,#78A0A8)' },
+  { name: 'Sophie\nClark',    bg: 'linear-gradient(135deg,#C5A8A8,#A87878)' },
+  { name: 'Julia\nSmith',     bg: 'linear-gradient(135deg,#A8C5B8,#78A890)' },
+  { name: 'Sammy\nAdams',     bg: 'linear-gradient(135deg,#A8B0C5,#7888A8)' },
+  { name: 'Charles\nLohan',   bg: 'linear-gradient(135deg,#C5B5A8,#A89078)' },
+  { name: 'Annie\nWilliams',  bg: 'linear-gradient(135deg,#B0C5A8,#88A878)' },
+  { name: 'John\nDavis',      bg: 'linear-gradient(135deg,#A8C5C5,#78A8A8)' },
+  { name: 'Daniel\nJohnson',  bg: 'linear-gradient(135deg,#C5A8C0,#A878A8)' },
+  { name: 'Julia\nSmith',     bg: 'linear-gradient(135deg,#C0B5C5,#9888B0)' },
+  { name: 'Charles\nLohan',   bg: 'linear-gradient(135deg,#C5BCA8,#A89878)' },
+  { name: 'Annie\nWilliams',  bg: 'linear-gradient(135deg,#B8C5A8,#90A878)' },
+  { name: 'John\nDavis',      bg: 'linear-gradient(135deg,#A8BAC5,#7890A8)' },
+  { name: 'Daniel\nJohnson',  bg: 'linear-gradient(135deg,#C5A8B5,#A87890)' },
+  { name: 'Julia\nSmith',     bg: 'linear-gradient(135deg,#B0A8C5,#8878A8)' },
+];
+
+let ifSelected = [];
+
+function buildInviteGrid() {
+  const grid = document.getElementById('if-grid');
+  if (!grid || grid.children.length > 0) return;
+  ifContacts.forEach((c, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'if-contact';
+    wrap.id = 'if-contact-' + i;
+    wrap.onclick = () => toggleInvite(i);
+
+    const av = document.createElement('div');
+    av.className = 'if-avatar';
+    av.style.background = c.bg;
+    av.innerHTML = `<svg width="28" height="28" viewBox="0 0 28 28" fill="none"><circle cx="14" cy="10" r="5" fill="white" opacity=".85"/><path d="M4 24c0-5.5 4.5-10 10-10s10 4.5 10 10" fill="white" opacity=".85"/></svg>`;
+
+    const badge = document.createElement('div');
+    badge.className = 'if-badge';
+    badge.id = 'if-badge-' + i;
+    badge.innerHTML = `<span class="if-badge-num" id="if-num-${i}"></span><svg width="14" height="11" viewBox="0 0 14 11" fill="none"><path d="M1.5 5.5L5.5 9.5L12.5 1.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    av.appendChild(badge);
+
+    const nm = document.createElement('div');
+    nm.className = 'if-name';
+    nm.textContent = c.name.replace('\n', ' ');
+
+    wrap.appendChild(av);
+    wrap.appendChild(nm);
+    grid.appendChild(wrap);
+  });
+}
+
+function toggleInvite(idx) {
+  const pos = ifSelected.indexOf(idx);
+  const el = document.getElementById('if-contact-' + idx);
+  if (pos >= 0) {
+    ifSelected.splice(pos, 1);
+    el.classList.remove('sel');
+  } else if (ifSelected.length < 5) {
+    ifSelected.push(idx);
+    el.classList.add('sel');
+  }
+  // Update badge numbers
+  ifSelected.forEach((id, n) => {
+    document.getElementById('if-num-' + id).textContent = n + 1;
+  });
+  // Enable/disable invite button
+  document.getElementById('invite-btn').classList.toggle('off', ifSelected.length < 5);
+}
+
+/* ============================
+   FOLLOW USERS
+============================ */
+let followCount = 0;
+
+function toggleFollow(btn) {
+  const following = btn.classList.contains('following');
+  if (following) {
+    btn.classList.remove('following');
+    btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow`;
+    followCount = Math.max(0, followCount - 1);
+  } else {
+    btn.classList.add('following');
+    btn.innerHTML = `<svg width="13" height="10" viewBox="0 0 13 10" fill="none" style="margin-right:4px;"><path d="M1.5 5L5 8.5L11.5 1.5" stroke="#374151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Following`;
+    followCount++;
+  }
+  document.getElementById('follow-continue-btn').classList.toggle('off', followCount < 3);
+}
+
+function initInviteFriends() {
+  ifSelected = [];
+  buildInviteGrid();
+  document.querySelectorAll('.if-contact').forEach(el => el.classList.remove('sel'));
+  document.getElementById('invite-btn').classList.add('off');
+}
+
+function initFollowUsers() {
+  followCount = 0;
+  document.querySelectorAll('.fu-btn').forEach(btn => {
+    btn.classList.remove('following');
+    btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="margin-right:4px;"><path d="M6 1v10M1 6h10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>Follow`;
+  });
+  document.getElementById('follow-continue-btn').classList.add('off');
+}
+</script>
+</body>
+</html>
